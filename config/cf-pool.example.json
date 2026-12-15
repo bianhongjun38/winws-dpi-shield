@@ -1,0 +1,11 @@
+{
+  "_comment": "请复制为 config/cf-pool.json 后运行 python src/update_cf_pool.py 自动填充实测可用的亚太边缘 IP 池",
+  "updated_at": "",
+  "updated_ts": 0,
+  "total_probed": 0,
+  "total_ok": 0,
+  "apac_count": 0,
+  "asia_ips": [],
+  "all_ips": [],
+  "details": []
+}

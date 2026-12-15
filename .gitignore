@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# Runtime logs and temporary files
+*.log
+*.tmp
+*.bak
+*.csv
+
+# Local active configs (keep *.example.* templates)
+config/watchdog.json
+config/cf-pool.json
+config/*.local.json
+config/*.local.yaml
+
+# Third-party binaries and drivers (download from upstream releases)
+bin/*.exe
+bin/*.dll
+bin/*.sys
+bin/*.zip
+bin/**/*.exe
+bin/**/*.dll
+bin/**/*.sys
+bin/**/*.zip
+
+# OS
+Thumbs.db
+desktop.ini
+.DS_Store

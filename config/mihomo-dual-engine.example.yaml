@@ -1,0 +1,94 @@
+# 双引擎（winws + byedpi）+ CF CRLF 桥接三层 Fallback 示例配置
+# 注意：使用前请将 CHANGE_ME_* 占位符替换为您自己的服务端参数。
+
+mixed-port: 17890
+allow-lan: false
+mode: rule
+log-level: warning
+ipv6: true
+geo-auto-update: false
+
+dns:
+  enable: true
+  use-hosts: true
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  nameserver:
+    - https://doh.pub/dns-query
+  default-nameserver:
+    - 223.5.5.5
+
+proxies:
+  # 1. 主链路：直接连接中转入口，由本机内核态 winws 透明处理 DPI 解同步
+  - name: "Relay-zapret"
+    type: anytls
+    server: 203.0.113.10
+    port: 38443
+    password: "CHANGE_ME_RELAY_PASSWORD"
+    sni: learn.microsoft.com
+    # 可选：填入服务端公钥/证书指纹
+    # fingerprint: "CHANGE_ME_CERT_SHA256"
+    skip-cert-verify: false
+    client-fingerprint: chrome
+    idle-session-check-interval: 30
+    idle-session-timeout: 3600
+    min-idle-session: 1
+    udp: true
+
+  # 2. 正交备链：经由用户态 byedpi SOCKS5 代理实现 L7 TLS Record 切分
+  - name: "Relay-ByeDPI"
+    type: anytls
+    server: 203.0.113.10
+    port: 38443
+    password: "CHANGE_ME_RELAY_PASSWORD"
+    sni: learn.microsoft.com
+    skip-cert-verify: false
+    client-fingerprint: chrome
+    idle-session-check-interval: 30
+    idle-session-timeout: 3600
+    min-idle-session: 1
+    udp: true
+    dialer-proxy: "BYEDPI-SOCKS"
+
+  - name: "BYEDPI-SOCKS"
+    type: socks5
+    server: 127.0.0.1
+    port: 13100
+
+  # 3. Cloudflare 边缘方案 2A：经本地 CRLF 桥接 (18880) + winws 五端口保护直连 CF 边缘
+  - name: "CF-XHTTP-CRLF"
+    type: vless
+    server: 127.0.0.1
+    port: 18880
+    uuid: "CHANGE_ME_VLESS_UUID"
+    network: xhttp
+    tls: false
+    udp: true
+    alpn:
+      - http/1.1
+    encryption: "CHANGE_ME_VLESS_ENCRYPTION"
+    xhttp-opts:
+      path: /assets/v2/static-edge
+      host: edge-a.example.com
+      mode: packet-up
+
+proxy-groups:
+  - name: "AUTO-FALLBACK"
+    type: fallback
+    url: http://www.gstatic.com/generate_204
+    interval: 60
+    proxies:
+      - "Relay-zapret"
+      - "Relay-ByeDPI"
+      - "CF-XHTTP-CRLF"
+
+  - name: "PROXY"
+    type: select
+    proxies:
+      - "AUTO-FALLBACK"
+      - "Relay-zapret"
+      - "Relay-ByeDPI"
+      - "CF-XHTTP-CRLF"
+
+rules:
+  - MATCH,PROXY

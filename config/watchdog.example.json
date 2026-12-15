@@ -1,0 +1,46 @@
+{
+  "paths": {
+    "winws_exe": "../bin/zapret/winws.exe",
+    "ciadpi_exe": "../bin/byedpi/ciadpi.exe",
+    "log_file": "../logs/watchdog.log",
+    "cf_ranges_file": "./cf-official-ranges.txt"
+  },
+  "primary_target": {
+    "name": "RELAY",
+    "host": "203.0.113.10",
+    "port": 38443,
+    "sni": "learn.microsoft.com",
+    "expected_cert_sha256": ""
+  },
+  "secondary_target": {
+    "enabled": false,
+    "name": "DIRECT",
+    "host": "198.51.100.20",
+    "port": 8880,
+    "sni": "www.bing.com",
+    "expected_cert_sha256": ""
+  },
+  "cloudflare": {
+    "enabled": true,
+    "ports": [8880, 2052, 2082, 2086, 2095],
+    "strategy": "--dpi-desync=syndata,fake --dpi-desync-fooling=badseq"
+  },
+  "byedpi": {
+    "enabled": true,
+    "listen_host": "127.0.0.1",
+    "listen_port": 13100,
+    "args": ["-K", "tls", "-r", "1+s"]
+  },
+  "timing": {
+    "check_every_sec": 60,
+    "cooldown_check_every_sec": 120,
+    "tls_fails_needed": 3,
+    "primary_retry_rounds": 20
+  },
+  "strategies": [
+    "--dpi-desync=syndata,fake --dpi-desync-fooling=badseq",
+    "--dpi-desync=syndata,fake --dpi-desync-fooling=badseq --dpi-desync-repeats=3",
+    "--dpi-desync=syndata,fake,multisplit --dpi-desync-split-pos=1,midsld --dpi-desync-fooling=badseq",
+    "--dpi-desync=syndata,fake --dpi-desync-fooling=badseq --dpi-desync-fake-tls-mod=rnd,rndsni,dupsid"
+  ]
+}

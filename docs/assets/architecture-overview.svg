@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 680" width="1200" height="680" role="img" aria-label="System Architecture Overview">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#f87171"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="680" rx="14" fill="#0b1120"/>
+  <text x="36" y="40" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="22" font-weight="700" fill="#f8fafc">
+    winws-dpi-shield 分层协同突破架构全景图
+  </text>
+  <text x="36" y="64" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="13" fill="#94a3b8">
+    控制面守护（SYSTEM ACL 锁定） · 本机多引擎数据面（L4 WinDivert + L7 ByeDPI + CRLF Bridge） · 远端落地
+  </text>
+
+  <!-- Zone 1: Control Plane -->
+  <rect x="30" y="84" width="1140" height="144" rx="12" fill="#0f172a" stroke="#1e3a5f" stroke-width="1.5"/>
+  <text x="48" y="108" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="14" font-weight="700" fill="#38bdf8">
+    [1] 控制面与安全守护层 (Control &amp; Hardening Plane)
+  </text>
+
+  <rect x="52" y="122" width="330" height="90" rx="8" fill="#172554" stroke="#3b82f6" stroke-width="1.2"/>
+  <text x="68" y="148" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="14" font-weight="700" fill="#eff6ff">watchdog.py v3 (SYSTEM 计划任务)</text>
+  <text x="68" y="170" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#bfdbfe">· 区分 SYN_TIMEOUT(冷却) 与 TLS_FAIL(策略)</text>
+  <text x="68" y="190" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#bfdbfe">· NTFS ACL 锁定 + TLS 证书 SHA-256 指纹钉扎</text>
+
+  <rect x="415" y="122" width="340" height="90" rx="8" fill="#132a3e" stroke="#22d3ee" stroke-width="1.2"/>
+  <text x="431" y="148" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="14" font-weight="700" fill="#ecfeff">热配置与规则资产 (config/)</text>
+  <text x="431" y="170" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#a5f3fc">· watchdog.json (Primary / Secondary / CF 热开关)</text>
+  <text x="431" y="190" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#a5f3fc">· cf-official-ranges.txt (15 条 CF 官方 IPv4 CIDR)</text>
+
+  <rect x="788" y="122" width="360" height="90" rx="8" fill="#142d29" stroke="#10b981" stroke-width="1.2"/>
+  <text x="804" y="148" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="14" font-weight="700" fill="#ecfdf5">update_cf_pool.py &amp; cf-pool.json</text>
+  <text x="804" y="170" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#a7f3d0">· 安全 TCPing (-tp 8880 -dd) + CRLF 金丝雀筛选</text>
+  <text x="804" y="190" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#a7f3d0">· 亚太节点置顶 · 60s mtime 热重载到 CRLF 桥接器</text>
+
+  <!-- Zone 2: Local Data Plane -->
+  <rect x="30" y="248" width="1140" height="214" rx="12" fill="#0f172a" stroke="#1e293b" stroke-width="1.5"/>
+  <text x="48" y="272" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="14" font-weight="700" fill="#22d3ee">
+    [2] 本机多引擎数据面 (Local Multi-Engine Data Plane)
+  </text>
+
+  <rect x="52" y="294" width="230" height="148" rx="8" fill="#1e293b" stroke="#64748b" stroke-width="1.2"/>
+  <text x="167" y="324" text-anchor="middle" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="15" font-weight="700" fill="#f8fafc">代理核心 (mihomo)</text>
+  <text x="70" y="352" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#cbd5e1">1. Relay-zapret (主链)</text>
+  <text x="70" y="374" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#cbd5e1">2. Relay-ByeDPI (正交备链)</text>
+  <text x="70" y="396" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#cbd5e1">3. CF-XHTTP-CRLF (方案2A)</text>
+  <text x="70" y="420" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="11" fill="#94a3b8">DoH fake-ip 规避 UDP/53 劫持</text>
+
+  <rect x="348" y="288" width="320" height="68" rx="8" fill="#1b263b" stroke="#a78bfa" stroke-width="1.2"/>
+  <text x="364" y="314" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="14" font-weight="700" fill="#f3e8ff">L7 用户态: ciadpi.exe (:13100)</text>
+  <text x="364" y="336" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#ddd6fe">SOCKS5 代理 · -K tls -r 1+s (TLS Record 切分)</text>
+
+  <rect x="348" y="376" width="320" height="72" rx="8" fill="#142d29" stroke="#34d399" stroke-width="1.2"/>
+  <text x="364" y="402" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="14" font-weight="700" fill="#ecfdf5">L7 透明桥: crlf_bridge.py (:18880)</text>
+  <text x="364" y="422" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#a7f3d0">前导 \r\n (RFC 7230 §3.5) · 15s Sticky · 30m 熔断</text>
+
+  <rect x="742" y="294" width="406" height="148" rx="8" fill="#0f2942" stroke="#38bdf8" stroke-width="1.8"/>
+  <text x="762" y="324" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="15" font-weight="700" fill="#e0f2fe">L3/L4 内核态: winws.exe + WinDivert64.sys</text>
+  <text x="762" y="352" font-family="'Segoe UI', monospace" font-size="12" fill="#7dd3fc">Profile 1: --filter-tcp=&lt;RELAY_PORT&gt; --ipset-ip=...</text>
+  <text x="762" y="374" font-family="'Segoe UI', monospace" font-size="12" fill="#7dd3fc">Profile 2: --filter-tcp=8880 --ipset-ip=... (可选)</text>
+  <text x="762" y="396" font-family="'Segoe UI', monospace" font-size="12" fill="#7dd3fc">Profile 3: --filter-tcp=8880,2052,2082,2086,2095</text>
+  <text x="762" y="422" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#34d399">主力 P5: --dpi-desync=syndata,fake --dpi-desync-fooling=badseq</text>
+
+  <!-- Zone 3: Network Boundary & Remote Targets -->
+  <rect x="30" y="482" width="1140" height="168" rx="12" fill="#0f172a" stroke="#451a03" stroke-width="1.5"/>
+  <text x="48" y="506" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="14" font-weight="700" fill="#f59e0b">
+    [3] 受限网络边界与远端落地 (Restricted Boundary &amp; Upstream)
+  </text>
+
+  <rect x="52" y="524" width="370" height="110" rx="8" fill="#2a1215" stroke="#f87171" stroke-width="1.2"/>
+  <text x="68" y="548" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="14" font-weight="700" fill="#fee2e2">四层封控边界 + 状态毒化环</text>
+  <text x="68" y="570" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#fecaca">· UDP/53 劫持 &amp; QUIC 丢弃 · TLS STRICT/LOOSE 翻转</text>
+  <text x="68" y="590" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#fecaca">· CF 443/80 封死 + 27.7 KB 截断墙</text>
+  <text x="68" y="610" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#fca5a5">· 击杀流触发 (src, dst) ≥25min SYN 黑名单</text>
+
+  <rect x="478" y="524" width="300" height="110" rx="8" fill="#172554" stroke="#60a5fa" stroke-width="1.2"/>
+  <text x="494" y="548" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="14" font-weight="700" fill="#eff6ff">中转服务器入口 (AnyTLS)</text>
+  <text x="494" y="572" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#bfdbfe">· P5 syndata 扰乱 DPI 状态机</text>
+  <text x="494" y="594" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#bfdbfe">· 实测 TLS 0.18–0.20s / 43.4 Mbps</text>
+  <text x="494" y="614" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#93c5fd">· SNI 无关，远端 TCP 栈丢弃 badseq 诱饵</text>
+
+  <rect x="826" y="524" width="322" height="110" rx="8" fill="#132a3e" stroke="#22d3ee" stroke-width="1.2"/>
+  <text x="842" y="548" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="14" font-weight="700" fill="#ecfeff">Cloudflare Edge + Origin Rules</text>
+  <text x="842" y="572" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#a5f3fc">· 五端口 8880/2052/2082/2086/2095</text>
+  <text x="842" y="594" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#a5f3fc">· 内层 VLESS XHTTP + 后量子加密</text>
+  <text x="842" y="614" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#67e8f9">· 501 KB/0.56s 击碎 27.7 KB 截断</text>
+
+  <!-- Connectors -->
+  <line x1="415" y1="167" x2="386" y2="167" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <path d="M 217 212 L 217 236 L 945 236 L 945 290" fill="none" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <path d="M 320 212 L 320 264 L 508 264 L 508 284" fill="none" stroke="#a78bfa" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 968 212 L 968 238 L 704 238 L 704 412 L 672 412" fill="none" stroke="#34d399" stroke-width="1.6" marker-end="url(#arrow-green)"/>
+
+  <path d="M 282 332 L 738 332" fill="none" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M 282 322 L 344 322" fill="none" stroke="#a78bfa" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <path d="M 282 412 L 344 412" fill="none" stroke="#34d399" stroke-width="1.8" marker-end="url(#arrow-green)"/>
+  <path d="M 668 322 L 700 322 L 700 356 L 738 356" fill="none" stroke="#a78bfa" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 668 412 L 738 412" fill="none" stroke="#34d399" stroke-width="1.8" marker-end="url(#arrow-green)"/>
+
+  <path d="M 945 442 L 945 466 L 237 466 L 237 520" fill="none" stroke="#f59e0b" stroke-width="2" marker-end="url(#arrow-amber)"/>
+  <line x1="422" y1="579" x2="474" y2="579" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M 422 598 L 450 598 L 450 658 L 802 658 L 802 579 L 822 579" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrow-green)"/>
+</svg>
