@@ -40,4 +40,6 @@ promo-video/.tmp/
 promo-video/.remotion/
 promo-video/public/audio/*.mp3
 promo-video/public/audio/*.wav
+promo-video/voice/voice_out/
+promo-video/voice/_kaggle_push/
 

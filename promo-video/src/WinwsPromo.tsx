@@ -1,72 +1,96 @@
 import React from 'react';
 import { Audio, Sequence, Series, staticFile } from 'remotion';
 import timeline from './timeline.json';
-import { Act1Pain } from './scenes/Act1Pain';
-import { Act2Reveal } from './scenes/Act2Reveal';
-import { Act3Tech } from './scenes/Act3Tech';
-import { Act4Results } from './scenes/Act4Results';
-import { Act5Tutorial1 } from './scenes/Act5Tutorial1';
-import { Act6Tutorial2 } from './scenes/Act6Tutorial2';
-import { Act7Outro } from './scenes/Act7Outro';
+import { AuroraCanvas, FloatingCaption } from './components/LuminousUI';
+import { Act1Hook } from './scenes/Act1Hook';
+import { Act2Hero } from './scenes/Act2Hero';
+import { Act3Magic } from './scenes/Act3Magic';
+import { Act4Proof } from './scenes/Act4Proof';
+import { Act5Guide } from './scenes/Act5Guide';
+import { Act6Outro } from './scenes/Act6Outro';
 
 export const WinwsPromo: React.FC = () => {
   const acts = timeline.acts;
+  const beats = timeline.beats;
+  const act1End = acts[0].durationInFrames;
+  const act3Start = acts[2].startFrame;
+  const act4Start = acts[3].startFrame;
+  const act5Start = acts[4].startFrame;
+  const act6Start = acts[5].startFrame;
 
-  const renderScene = (id: string, subtitle: string) => {
+  const renderAct = (id: string) => {
     switch (id) {
       case 'act1':
-        return <Act1Pain subtitle={subtitle} />;
+        return <Act1Hook />;
       case 'act2':
-        return <Act2Reveal subtitle={subtitle} />;
+        return <Act2Hero />;
       case 'act3':
-        return <Act3Tech subtitle={subtitle} />;
+        return (
+          <Act3Magic
+            waitLocalFrame={Math.max(30, beats.act3WaitFrame - act3Start)}
+            breakLocalFrame={Math.max(60, beats.act3BreakFrame - act3Start)}
+          />
+        );
       case 'act4':
-        return <Act4Results subtitle={subtitle} />;
+        return (
+          <Act4Proof
+            onlineLocalFrame={Math.max(30, beats.act4OnlineFrame - act4Start)}
+            speedLocalFrame={Math.max(60, beats.act4SpeedFrame - act4Start)}
+          />
+        );
       case 'act5':
-        return <Act5Tutorial1 subtitle={subtitle} />;
+        return (
+          <Act5Guide
+            step2LocalFrame={Math.max(30, beats.act5Step2Frame - act5Start)}
+            step3LocalFrame={Math.max(60, beats.act5Step3Frame - act5Start)}
+          />
+        );
       case 'act6':
-        return <Act6Tutorial2 subtitle={subtitle} />;
-      case 'act7':
       default:
-        return <Act7Outro subtitle={subtitle} />;
+        return <Act6Outro />;
     }
   };
 
   return (
-    <div style={{ width: '100%', height: '100%', background: '#070b14', position: 'relative' }}>
-      {/* Background tech music */}
-      <Audio src={staticFile('audio/bgm.wav')} volume={0.14} />
+    <div style={{ width: '100%', height: '100%', position: 'relative' }}>
+      <AuroraCanvas painEndFrame={act1End} />
+
+      {/* Warm Fender Rhodes + silk pad music & Kaggle Serena voiceover */}
+      <Audio src={staticFile(timeline.bgm)} volume={0.22} />
+      <Audio src={staticFile(timeline.narration)} volume={1.0} />
+
+      {/* Delicate glass SFX synced to exact transition & highlight beats */}
+      <Sequence from={act1End - 4}>
+        <Audio src={staticFile('audio/sfx_air.wav')} volume={0.35} />
+      </Sequence>
+      <Sequence from={act3Start}>
+        <Audio src={staticFile('audio/sfx_air.wav')} volume={0.30} />
+      </Sequence>
+      <Sequence from={act4Start}>
+        <Audio src={staticFile('audio/sfx_sparkle.wav')} volume={0.32} />
+      </Sequence>
+      <Sequence from={act5Start + 36}>
+        <Audio src={staticFile('audio/sfx_tap.wav')} volume={0.35} />
+      </Sequence>
+      <Sequence from={beats.act5Step2Frame + 16}>
+        <Audio src={staticFile('audio/sfx_tap.wav')} volume={0.35} />
+      </Sequence>
+      <Sequence from={beats.act5Step3Frame + 16}>
+        <Audio src={staticFile('audio/sfx_tap.wav')} volume={0.35} />
+      </Sequence>
+      <Sequence from={act6Start + 155}>
+        <Audio src={staticFile('audio/sfx_sparkle.wav')} volume={0.42} />
+      </Sequence>
 
       <Series>
-        {acts.map((act, idx) => (
+        {acts.map((act) => (
           <Series.Sequence key={act.id} durationInFrames={act.durationInFrames}>
-            {renderScene(act.id, act.subtitle)}
-            <Sequence from={4}>
-              <Audio src={staticFile(act.audio)} volume={1.0} />
-            </Sequence>
-            {idx === 0 && (
-              <Sequence from={26}>
-                <Audio src={staticFile('audio/sfx_alert.wav')} volume={0.35} />
-              </Sequence>
-            )}
-            {idx > 0 && (
-              <Sequence from={0}>
-                <Audio src={staticFile('audio/sfx_whoosh.wav')} volume={0.28} />
-              </Sequence>
-            )}
-            {(act.id === 'act4' || act.id === 'act6') && (
-              <Sequence from={145}>
-                <Audio src={staticFile('audio/sfx_chime.wav')} volume={0.32} />
-              </Sequence>
-            )}
-            {(act.id === 'act5' || act.id === 'act7') && (
-              <Sequence from={120}>
-                <Audio src={staticFile('audio/sfx_click.wav')} volume={0.4} />
-              </Sequence>
-            )}
+            {renderAct(act.id)}
           </Series.Sequence>
         ))}
       </Series>
+
+      <FloatingCaption captions={timeline.captions} />
     </div>
   );
 };

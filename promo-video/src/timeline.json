@@ -2,71 +2,116 @@
   "fps": 30,
   "width": 1920,
   "height": 1080,
-  "totalFrames": 2737,
-  "totalDurationSec": 91.23,
+  "totalFrames": 1834,
+  "totalDurationSec": 61.1,
+  "narration": "audio/narration_serena.wav",
+  "bgm": "audio/bgm_lush.wav",
   "acts": [
     {
       "id": "act1",
-      "title": "痛点直击",
-      "audio": "audio/act1.mp3",
-      "audioDurationSec": 12.936,
-      "durationInFrames": 403,
+      "title": "痛点开场",
       "startFrame": 0,
-      "subtitle": "单跑 winws 为何屡屡失效？握手被掐、27KB 截断、盲切触发自毒化死循环"
+      "durationInFrames": 231
     },
     {
       "id": "act2",
-      "title": "项目破局",
-      "audio": "audio/act2.mp3",
-      "audioDurationSec": 8.688,
-      "durationInFrames": 277,
-      "startFrame": 403,
-      "subtitle": "winws-dpi-shield：MIT 开源的 Windows 多引擎 DPI 解同步编排器"
+      "title": "温柔破局",
+      "startFrame": 231,
+      "durationInFrames": 228
     },
     {
       "id": "act3",
-      "title": "四大核心技术",
-      "audio": "audio/act3.mp3",
-      "audioDurationSec": 16.224,
-      "durationInFrames": 502,
-      "startFrame": 680,
-      "subtitle": "winws + ByeDPI 正交双引擎 · RFC 7230 CRLF 破锚点 · 防毒化状态机"
+      "title": "隐喻与原理",
+      "startFrame": 459,
+      "durationInFrames": 358
     },
     {
       "id": "act4",
       "title": "实测成果",
-      "audio": "audio/act4.mp3",
-      "audioDurationSec": 13.968,
-      "durationInFrames": 436,
-      "startFrame": 1182,
-      "subtitle": "误轮换 1,255→0 · 可用率 99.5%–100% · 吞吐 43.4 Mbps · 击穿 27KB 墙"
+      "startFrame": 817,
+      "durationInFrames": 285
     },
     {
       "id": "act5",
-      "title": "教程 Step 1–2",
-      "audio": "audio/act5.mp3",
-      "audioDurationSec": 13.44,
-      "durationInFrames": 419,
-      "startFrame": 1618,
-      "subtitle": "教程 1/2：克隆仓库放入官方二进制 → 复制 watchdog.json 并 --dry-run 校验"
+      "title": "三步上手",
+      "startFrame": 1102,
+      "durationInFrames": 380
     },
     {
       "id": "act6",
-      "title": "教程 Step 3–4",
-      "audio": "audio/act6.mp3",
-      "audioDurationSec": 13.416,
-      "durationInFrames": 419,
-      "startFrame": 2037,
-      "subtitle": "教程 3/4：运行 install-watchdog-task.ps1 加固部署 → CRLF 桥接自检跑通"
+      "title": "开源获取",
+      "startFrame": 1482,
+      "durationInFrames": 352
+    }
+  ],
+  "beats": {
+    "act3WaitFrame": 573,
+    "act3BreakFrame": 687,
+    "act4OnlineFrame": 950,
+    "act4SpeedFrame": 1038,
+    "act5Step2Frame": 1252,
+    "act5Step3Frame": 1316
+  },
+  "captions": [
+    {
+      "startFrame": 8,
+      "endFrame": 70,
+      "text": "明明装好了工具，为什么还是动不动就断线？"
     },
     {
-      "id": "act7",
-      "title": "开源获取",
-      "audio": "audio/act7.mp3",
-      "audioDurationSec": 8.424,
-      "durationInFrames": 281,
-      "startFrame": 2456,
-      "subtitle": "github.com/bianhongjun38/winws-dpi-shield · MIT License · 欢迎 Star"
+      "startFrame": 70,
+      "endFrame": 231,
+      "text": "下载刚过 27K 就卡死，越切越慢甚至被拉黑"
+    },
+    {
+      "startFrame": 231,
+      "endFrame": 459,
+      "text": "winws-dpi-shield · 安静稳固的开源护航工具"
+    },
+    {
+      "startFrame": 459,
+      "endFrame": 573,
+      "text": "双引擎默契配合 · 一条受阻另一条无缝接管"
+    },
+    {
+      "startFrame": 573,
+      "endFrame": 687,
+      "text": "遇到限流安静等待 · 不再盲目乱切"
+    },
+    {
+      "startFrame": 687,
+      "endFrame": 817,
+      "text": "下载限速轻松打通 · 丝滑直达"
+    },
+    {
+      "startFrame": 817,
+      "endFrame": 950,
+      "text": "三万次实测 · 多余掉线切换直接归零"
+    },
+    {
+      "startFrame": 950,
+      "endFrame": 1102,
+      "text": "连续多天近 100% 稳稳在线 · 丝滑流畅"
+    },
+    {
+      "startFrame": 1102,
+      "endFrame": 1252,
+      "text": "三步上手 ① 下载项目与官方核心组件"
+    },
+    {
+      "startFrame": 1252,
+      "endFrame": 1316,
+      "text": "三步上手 ② 填入你的节点地址"
+    },
+    {
+      "startFrame": 1316,
+      "endFrame": 1482,
+      "text": "三步上手 ③ 运行一键安装，安全加固开机守护"
+    },
+    {
+      "startFrame": 1482,
+      "endFrame": 1827,
+      "text": "完全 MIT 开源 · 搜 winws-dpi-shield 点亮 Star"
     }
   ]
 }

@@ -21,15 +21,15 @@
 
 ## 🎬 宣传与教程视频
 
-> **91 秒 1080p Full HD 官方宣传与实战教程片**（由仓库内 [`promo-video/`](promo-video/) Remotion 4 工程源码程序化生成）：  
-> **开头直击三大痛点 → 核心架构拆解 → 三万行日志硬核实测 → 5 分钟四步实战部署与加固教程 → MIT 开源发布**
+> **61 秒 1080p Full HD 官方宣传与实战教程片**（基于 [`promo-video/`](promo-video/) Remotion 极简极光工程生成，搭配 **Kaggle Cloud GPU `Qwen3-TTS` 温柔女声 `Serena` 配音** + 温暖电钢氛围配乐）：  
+> **开头直击断线痛点 → 项目华丽亮相 → 视觉隐喻讲透原理 → 巨字实测成果 → 极简三步上手教程 → MIT 开源 Star**
 
 <div align="center">
   <a href="https://github.com/bianhongjun38/winws-dpi-shield/releases/download/v1.0.0/winws-dpi-shield-promo-1080p.mp4">
     <img src="docs/assets/promo-thumbnail.png" alt="点击下载观看 winws-dpi-shield 1080p 宣传与教程视频" width="88%" />
   </a>
   <br />
-  <sub>▶ 点击封面下载观看：<b><a href="https://github.com/bianhongjun38/winws-dpi-shield/releases/download/v1.0.0/winws-dpi-shield-promo-1080p.mp4">winws-dpi-shield-promo-1080p.mp4 (1080p · 30fps · 含中文配音与字幕)</a></b> · <a href="https://github.com/bianhongjun38/winws-dpi-shield/releases/tag/v1.0.0">Release v1.0.0</a></sub>
+  <sub>▶ 点击封面下载观看：<b><a href="https://github.com/bianhongjun38/winws-dpi-shield/releases/download/v1.0.0/winws-dpi-shield-promo-1080p.mp4">winws-dpi-shield-promo-1080p.mp4 (1080p · 30fps · 温柔女声配音与同步字幕)</a></b> · <a href="https://github.com/bianhongjun38/winws-dpi-shield/releases/tag/v1.0.0">Release v1.0.0</a></sub>
 </div>
 
 ---
