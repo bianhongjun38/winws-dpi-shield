@@ -1,0 +1,24 @@
+{
+  "name": "winws-dpi-shield-promo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "1080p Remotion 4 promo and tutorial video for winws-dpi-shield",
+  "scripts": {
+    "start": "remotion studio",
+    "build": "remotion bundle",
+    "render": "remotion render src/index.ts WinwsPromo out/winws-dpi-shield-promo.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.234",
+    "@remotion/media": "^4.0.234",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.234"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "typescript": "^5.6.3"
+  }
+}

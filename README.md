@@ -13,8 +13,23 @@
 **面向受限网络四层混合封控环境的 Windows 多引擎 DPI 解同步编排器**  
 *L3/L4 内核态 `winws` (`syndata,fake+badseq`) × L7 用户态 `byedpi` (`TLS Record` 切分) × RFC 7230 前导 CRLF 透明桥 × 防毒化状态机看门狗*
 
-[效果与遥测](#-效果与核心成果) · [架构全景](#-系统架构全景) · [四大核心技术](#-四大核心技术详解) · [快速上手](#-5-分钟快速上手) · [安全加固](#-宿主机纵深安全加固) · [深度白皮书](docs/ARCHITECTURE.md)
+[效果与遥测](#-效果与核心成果) · [宣传与教程视频](#-宣传与教程视频) · [架构全景](#-系统架构全景) · [四大核心技术](#-四大核心技术详解) · [快速上手](#-5-分钟快速上手) · [安全加固](#-宿主机纵深安全加固) · [深度白皮书](docs/ARCHITECTURE.md)
 
+</div>
+
+---
+
+## 🎬 宣传与教程视频
+
+> **91 秒 1080p Full HD 官方宣传与实战教程片**（由仓库内 [`promo-video/`](promo-video/) Remotion 4 工程源码程序化生成）：  
+> **开头直击三大痛点 → 核心架构拆解 → 三万行日志硬核实测 → 5 分钟四步实战部署与加固教程 → MIT 开源发布**
+
+<div align="center">
+  <a href="https://github.com/bianhongjun38/winws-dpi-shield/releases/download/v1.0.0/winws-dpi-shield-promo-1080p.mp4">
+    <img src="docs/assets/promo-thumbnail.png" alt="点击下载观看 winws-dpi-shield 1080p 宣传与教程视频" width="88%" />
+  </a>
+  <br />
+  <sub>▶ 点击封面下载观看：<b><a href="https://github.com/bianhongjun38/winws-dpi-shield/releases/download/v1.0.0/winws-dpi-shield-promo-1080p.mp4">winws-dpi-shield-promo-1080p.mp4 (1080p · 30fps · 含中文配音与字幕)</a></b> · <a href="https://github.com/bianhongjun38/winws-dpi-shield/releases/tag/v1.0.0">Release v1.0.0</a></sub>
 </div>
 
 ---

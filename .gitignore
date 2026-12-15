@@ -31,3 +31,13 @@ bin/**/*.zip
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Promo video build artifacts & generated audio (reproducible via scripts/prepare_audio.py)
+promo-video/node_modules/
+promo-video/out/
+promo-video/dist/
+promo-video/.tmp/
+promo-video/.remotion/
+promo-video/public/audio/*.mp3
+promo-video/public/audio/*.wav
+
