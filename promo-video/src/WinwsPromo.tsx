@@ -1,85 +1,73 @@
 import React from 'react';
 import { Audio, Sequence, Series, staticFile } from 'remotion';
 import timeline from './timeline.json';
-import { AuroraCanvas, FloatingCaption } from './components/LuminousUI';
-import { Act1Hook } from './scenes/Act1Hook';
-import { Act2Hero } from './scenes/Act2Hero';
-import { Act3Magic } from './scenes/Act3Magic';
-import { Act4Proof } from './scenes/Act4Proof';
-import { Act5Guide } from './scenes/Act5Guide';
-import { Act6Outro } from './scenes/Act6Outro';
+import { PrismAuroraBg } from './components/PrismUI';
+import { Act1CampusPain } from './scenes/Act1CampusPain';
+import { Act2PrismDrop } from './scenes/Act2PrismDrop';
+import { Act3ClashGreen } from './scenes/Act3ClashGreen';
+import { Act4VisualMagic } from './scenes/Act4VisualMagic';
+import { Act5BeatStats } from './scenes/Act5BeatStats';
+import { Act6FastGuide } from './scenes/Act6FastGuide';
+import { Act7StarFinale } from './scenes/Act7StarFinale';
 
 export const WinwsPromo: React.FC = () => {
   const acts = timeline.acts;
-  const beats = timeline.beats;
-  const act1End = acts[0].durationInFrames;
-  const act3Start = acts[2].startFrame;
-  const act4Start = acts[3].startFrame;
-  const act5Start = acts[4].startFrame;
-  const act6Start = acts[5].startFrame;
 
   const renderAct = (id: string) => {
     switch (id) {
       case 'act1':
-        return <Act1Hook />;
+        return <Act1CampusPain />;
       case 'act2':
-        return <Act2Hero />;
+        return <Act2PrismDrop />;
       case 'act3':
-        return (
-          <Act3Magic
-            waitLocalFrame={Math.max(30, beats.act3WaitFrame - act3Start)}
-            breakLocalFrame={Math.max(60, beats.act3BreakFrame - act3Start)}
-          />
-        );
+        return <Act3ClashGreen />;
       case 'act4':
-        return (
-          <Act4Proof
-            onlineLocalFrame={Math.max(30, beats.act4OnlineFrame - act4Start)}
-            speedLocalFrame={Math.max(60, beats.act4SpeedFrame - act4Start)}
-          />
-        );
+        return <Act4VisualMagic />;
       case 'act5':
-        return (
-          <Act5Guide
-            step2LocalFrame={Math.max(30, beats.act5Step2Frame - act5Start)}
-            step3LocalFrame={Math.max(60, beats.act5Step3Frame - act5Start)}
-          />
-        );
+        return <Act5BeatStats />;
       case 'act6':
+        return <Act6FastGuide />;
+      case 'act7':
       default:
-        return <Act6Outro />;
+        return <Act7StarFinale />;
     }
   };
 
   return (
-    <div style={{ width: '100%', height: '100%', position: 'relative' }}>
-      <AuroraCanvas painEndFrame={act1End} />
+    <div style={{ width: '100%', height: '100%', position: 'relative', background: '#03050c' }}>
+      <PrismAuroraBg dropFrame={168} />
 
-      {/* Warm Fender Rhodes + silk pad music & Kaggle Serena voiceover */}
-      <Audio src={staticFile(timeline.bgm)} volume={0.22} />
-      <Audio src={staticFile(timeline.narration)} volume={1.0} />
+      {/* 128 BPM High-Energy Synth Track (Zero slow voiceover) */}
+      <Audio src={staticFile(timeline.bgm)} volume={0.78} />
 
-      {/* Delicate glass SFX synced to exact transition & highlight beats */}
-      <Sequence from={act1End - 4}>
-        <Audio src={staticFile('audio/sfx_air.wav')} volume={0.35} />
+      {/* Beat-locked SFX */}
+      <Sequence from={168}>
+        <Audio src={staticFile('audio/sfx_drop.wav')} volume={0.65} />
       </Sequence>
-      <Sequence from={act3Start}>
-        <Audio src={staticFile('audio/sfx_air.wav')} volume={0.30} />
+      <Sequence from={281}>
+        <Audio src={staticFile('audio/sfx_whoosh.wav')} volume={0.45} />
       </Sequence>
-      <Sequence from={act4Start}>
-        <Audio src={staticFile('audio/sfx_sparkle.wav')} volume={0.32} />
+      {[52, 76, 100, 124].map((offset, idx) => (
+        <Sequence key={offset} from={281 + offset}>
+          <Audio src={staticFile(`audio/sfx_green_${idx + 1}.wav`)} volume={0.55} />
+        </Sequence>
+      ))}
+      <Sequence from={450}>
+        <Audio src={staticFile('audio/sfx_whoosh.wav')} volume={0.42} />
       </Sequence>
-      <Sequence from={act5Start + 36}>
-        <Audio src={staticFile('audio/sfx_tap.wav')} volume={0.35} />
+      <Sequence from={450 + 56}>
+        <Audio src={staticFile('audio/sfx_shatter.wav')} volume={0.60} />
       </Sequence>
-      <Sequence from={beats.act5Step2Frame + 16}>
-        <Audio src={staticFile('audio/sfx_tap.wav')} volume={0.35} />
+      {[0, 37, 75].map((offset) => (
+        <Sequence key={offset} from={562 + offset}>
+          <Audio src={staticFile('audio/sfx_drop.wav')} volume={0.42} />
+        </Sequence>
+      ))}
+      <Sequence from={675}>
+        <Audio src={staticFile('audio/sfx_whoosh.wav')} volume={0.42} />
       </Sequence>
-      <Sequence from={beats.act5Step3Frame + 16}>
-        <Audio src={staticFile('audio/sfx_tap.wav')} volume={0.35} />
-      </Sequence>
-      <Sequence from={act6Start + 155}>
-        <Audio src={staticFile('audio/sfx_sparkle.wav')} volume={0.42} />
+      <Sequence from={787 + 52}>
+        <Audio src={staticFile('audio/sfx_star.wav')} volume={0.70} />
       </Sequence>
 
       <Series>
@@ -89,8 +77,6 @@ export const WinwsPromo: React.FC = () => {
           </Series.Sequence>
         ))}
       </Series>
-
-      <FloatingCaption captions={timeline.captions} />
     </div>
   );
 };
