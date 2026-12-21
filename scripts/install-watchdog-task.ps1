@@ -5,7 +5,8 @@
 param(
     [string]$PythonExe = '',
     [string]$ConfigPath = '',
-    [string]$TaskName = 'WinwsDpiShield-Watchdog'
+    [string]$TaskName = 'WinwsDpiShield-Watchdog',
+    [switch]$AllowPlaceholder
 )
 
 $ErrorActionPreference = 'Stop'
@@ -20,6 +21,12 @@ if (-not $ConfigPath) {
 }
 if (-not (Test-Path $ConfigPath)) {
     throw "Config not found: $ConfigPath (copy config\watchdog.example.json to config\watchdog.json first)."
+}
+
+$cfgObj = Get-Content -Path $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
+$primaryHost = [string]$cfgObj.primary_target.host
+if (-not $AllowPlaceholder -and ([string]::IsNullOrWhiteSpace($primaryHost) -or $primaryHost.Trim() -eq '203.0.113.10')) {
+    throw "primary_target.host in $ConfigPath is empty or still uses example placeholder (203.0.113.10). Edit config\watchdog.json with your real server IP/port first, or pass -AllowPlaceholder to override."
 }
 
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -55,6 +62,8 @@ foreach ($dirPath in @($WinwsDir, $ByedpiDir)) {
     }
 }
 & icacls $WatchdogPy /inheritance:r /grant:r 'NT AUTHORITY\SYSTEM:F' 'BUILTIN\Administrators:F' "${curUser}:RX" | Out-Null
+
+New-Item -ItemType Directory -Force -Path (Join-Path $RepoRoot 'logs') | Out-Null
 
 Write-Host "[4/4] Registering SYSTEM scheduled task $TaskName..."
 $argStr = "`"$WatchdogPy`" --config `"$ConfigPath`""

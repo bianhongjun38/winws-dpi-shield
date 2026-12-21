@@ -30,16 +30,24 @@ def log(log_file: str, msg: str):
 
 
 def direct_tls_ok(ip: str, port: int, sni: str) -> bool:
+    s = None
+    ss = None
     try:
         s = socket.create_connection((ip, port), timeout=6)
         ctx = ssl.create_default_context()
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
         ss = ctx.wrap_socket(s, server_hostname=sni)
-        ss.close()
         return True
     except Exception:
         return False
+    finally:
+        for sock in (ss, s):
+            if sock is not None:
+                try:
+                    sock.close()
+                except Exception:
+                    pass
 
 
 def socks5_tls_test(ciadpi_exe: str, local_port: int, target_ip: str, target_port: int, sni: str, extra_args: list[str]):
@@ -57,6 +65,8 @@ def socks5_tls_test(ciadpi_exe: str, local_port: int, target_ip: str, target_por
     if p.poll() is not None:
         return "PROC_EXITED"
     ok = False
+    s = None
+    ss = None
     try:
         s = socket.create_connection(("127.0.0.1", local_port), timeout=6)
         s.sendall(b"\x05\x01\x00")
@@ -69,17 +79,19 @@ def socks5_tls_test(ciadpi_exe: str, local_port: int, target_ip: str, target_por
                 ctx.check_hostname = False
                 ctx.verify_mode = ssl.CERT_NONE
                 ss = ctx.wrap_socket(s, server_hostname=sni)
-                ss.close()
                 ok = True
-            else:
-                s.close()
-        else:
-            s.close()
     except Exception:
         ok = False
     finally:
+        for sock in (ss, s):
+            if sock is not None:
+                try:
+                    sock.close()
+                except Exception:
+                    pass
         try:
             p.kill()
+            p.wait(timeout=3)
         except Exception:
             pass
     time.sleep(0.4)
