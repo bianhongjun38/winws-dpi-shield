@@ -20,6 +20,12 @@
     "sni": "www.bing.com",
     "expected_cert_sha256": ""
   },
+  "extra_ipset": {
+    "enabled": false,
+    "ports": [],
+    "ips_file": "./airport-ips.txt",
+    "strategy": ""
+  },
   "cloudflare": {
     "enabled": true,
     "ports": [8880, 2052, 2082, 2086, 2095],

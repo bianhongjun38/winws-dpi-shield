@@ -51,6 +51,7 @@ def load_config(config_path: str) -> dict:
     timing_raw = raw.get("timing", {})
     cf_raw = raw.get("cloudflare", {})
     bd_raw = raw.get("byedpi", {})
+    extra_raw = raw.get("extra_ipset", {})
 
     strategies = [str(s).strip() for s in raw.get("strategies", []) if str(s).strip()]
     if not strategies:
@@ -63,6 +64,7 @@ def load_config(config_path: str) -> dict:
             "ciadpi_exe": resolve_path(cfg_dir, paths_raw.get("ciadpi_exe", "../bin/byedpi/ciadpi.exe")),
             "log_file": resolve_path(cfg_dir, paths_raw.get("log_file", "../logs/watchdog.log")),
             "cf_ranges_file": resolve_path(cfg_dir, paths_raw.get("cf_ranges_file", "./cf-official-ranges.txt")),
+            "extra_ipset_file": resolve_path(cfg_dir, extra_raw.get("ips_file", "./airport-ips.txt")),
         },
         "primary_target": {
             "name": str(raw.get("primary_target", {}).get("name", "PRIMARY")),
@@ -78,6 +80,11 @@ def load_config(config_path: str) -> dict:
             "port": int(raw.get("secondary_target", {}).get("port", 8880)),
             "sni": str(raw.get("secondary_target", {}).get("sni", "www.bing.com")).strip(),
             "expected_cert_sha256": str(raw.get("secondary_target", {}).get("expected_cert_sha256", "")).strip().lower(),
+        },
+        "extra_ipset": {
+            "enabled": bool(extra_raw.get("enabled", False)),
+            "ports": [str(int(p)) for p in extra_raw.get("ports", [])],
+            "strategy": str(extra_raw.get("strategy", "")).strip(),
         },
         "cloudflare": {
             "enabled": bool(cf_raw.get("enabled", True)),
@@ -212,10 +219,26 @@ def stop_proc(image_name: str):
         subprocess.run(["taskkill", "/F", "/IM", image_name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def has_ipset_entries(path: str) -> bool:
+    if not path or not os.path.exists(path):
+        return False
+    try:
+        with open(path, "r", encoding="utf-8-sig", errors="ignore") as f:
+            for line in f:
+                s = line.strip()
+                if s and not s.startswith("#"):
+                    return True
+    except Exception:
+        return False
+    return False
+
+
 def build_winws_args(strategy: str, cfg: dict) -> list[str]:
     winws_exe = cfg["paths"]["winws_exe"]
     primary = cfg["primary_target"]
     secondary = cfg["secondary_target"]
+    extra = cfg["extra_ipset"]
+    extra_file = cfg["paths"]["extra_ipset_file"]
     cf = cfg["cloudflare"]
     cf_ranges = cfg["paths"]["cf_ranges_file"]
 
@@ -224,6 +247,11 @@ def build_winws_args(strategy: str, cfg: dict) -> list[str]:
         wf_ports.append(str(primary["port"]))
     if secondary["enabled"] and secondary["host"] and str(secondary["port"]) not in wf_ports:
         wf_ports.append(str(secondary["port"]))
+    extra_enabled = extra["enabled"] and bool(extra["ports"]) and has_ipset_entries(extra_file)
+    if extra_enabled:
+        for p in extra["ports"]:
+            if p not in wf_ports:
+                wf_ports.append(p)
     cf_enabled = cf["enabled"] and os.path.exists(cf_ranges) and bool(cf["ports"])
     if cf_enabled:
         for p in cf["ports"]:
@@ -241,6 +269,13 @@ def build_winws_args(strategy: str, cfg: dict) -> list[str]:
         if has_profile:
             args.append("--new")
         args += [f'--filter-tcp={secondary["port"]}', f'--ipset-ip={secondary["host"]}'] + strategy.split()
+        has_profile = True
+
+    if extra_enabled:
+        if has_profile:
+            args.append("--new")
+        extra_strat = extra["strategy"] or strategy
+        args += [f'--filter-tcp={",".join(extra["ports"])}', f"--ipset={extra_file}"] + extra_strat.split()
         has_profile = True
 
     if cf_enabled:

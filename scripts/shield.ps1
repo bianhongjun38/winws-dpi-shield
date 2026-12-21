@@ -10,8 +10,10 @@
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('help', 'init', 'test', 'status', 'install', 'uninstall')]
+    [ValidateSet('help', 'init', 'import', 'test', 'status', 'install', 'uninstall')]
     [string]$Action = 'help',
+    [string]$ProfilePath = '',
+    [switch]$Auto,
     [switch]$WithBridge,
     [switch]$WithDoH,
     [string]$InterfaceAlias = 'WLAN'
@@ -30,6 +32,7 @@ $ByedpiDir  = Join-Path $RepoRoot 'bin\byedpi'
 $WinwsExe   = Join-Path $WinwsDir 'winws.exe'
 $CiadpiExe  = Join-Path $ByedpiDir 'ciadpi.exe'
 $WatchdogPy = Join-Path $RepoRoot 'src\watchdog.py'
+$ExtractPy  = Join-Path $RepoRoot 'src\extract_nodes.py'
 $LogFile    = Join-Path $LogsDir 'watchdog.log'
 
 $WatchTaskName  = 'WinwsDpiShield-Watchdog'
@@ -58,10 +61,15 @@ function Show-Help {
     Write-Host 'winws-dpi-shield unified CLI' -ForegroundColor Cyan
     Write-Host '----------------------------'
     Write-Host '  .\scripts\shield.ps1 init       Copy config templates and check required binaries'
+    Write-Host '  .\scripts\shield.ps1 import     Auto-extract Clash/airport nodes into watchdog.json & airport-ips.txt'
     Write-Host '  .\scripts\shield.ps1 test       Dry-run config & command lines (+ probe-once if configured)'
     Write-Host '  .\scripts\shield.ps1 status     Show task, process, WinDivert driver & recent log status'
     Write-Host '  .\scripts\shield.ps1 install    Install SYSTEM watchdog (optional: -WithBridge -WithDoH)'
     Write-Host '  .\scripts\shield.ps1 uninstall  Stop tasks/driver and restore NTFS ACLs (Admin required)'
+    Write-Host ''
+    Write-Host 'Optional flags for import:'
+    Write-Host '  -ProfilePath <file>      Path to Clash YAML or share-links text file'
+    Write-Host '  -Auto                    Auto-pick newest profile and best TLS node'
     Write-Host ''
     Write-Host 'Optional flags for install:'
     Write-Host '  -WithBridge              Also register user-mode CRLF bridge (127.0.0.1:18880)'
@@ -107,6 +115,23 @@ switch ($Action) {
             Write-Host '  2. Run: .\scripts\shield.ps1 test'
         }
         Write-Host '  4. Run in Administrator PowerShell: .\scripts\shield.ps1 install'
+    }
+
+    'import' {
+        $py = Get-PythonPath
+        if (-not (Test-Path $WatchCfg)) {
+            Copy-Item -Path $WatchEx -Destination $WatchCfg
+            Write-Host "Created: $WatchCfg" -ForegroundColor Green
+        }
+        $pyArgs = @($ExtractPy, '--config', $WatchCfg, '--apply')
+        if ($ProfilePath) {
+            $pyArgs += @('--file', $ProfilePath)
+        }
+        if ($Auto) {
+            $pyArgs += '--auto'
+        }
+        & $py @pyArgs
+        exit $LASTEXITCODE
     }
 
     'test' {

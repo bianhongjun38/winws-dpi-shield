@@ -15,8 +15,10 @@ logs/
 # Local active configs (keep *.example.* templates)
 config/watchdog.json
 config/cf-pool.json
+config/airport-ips.txt
 config/*.local.json
 config/*.local.yaml
+config/*.local.txt
 
 # Third-party binaries and drivers (download from upstream releases)
 bin/*.exe

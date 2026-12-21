@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-0ea5e9.svg?style=flat-square" alt="Windows" />
   <img src="https://img.shields.io/badge/Python-3.10%2B-3b82f6.svg?style=flat-square" alt="Python" />
   <img src="https://img.shields.io/badge/Clash%20%2F%20mihomo-Ready-10b981.svg?style=flat-square" alt="Clash mihomo Ready" />
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Release-v1.1.0-a78bfa.svg?style=flat-square" alt="Release v1.1.0" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Release-v1.2.0-a78bfa.svg?style=flat-square" alt="Release v1.2.0" /></a>
 </p>
 
 **突破校园网封锁，让 Clash / mihomo 节点一键全绿、开机静默稳连**
@@ -26,7 +26,7 @@
 
 - [ ] **系统要求**：Windows 10 / Windows 11（64 位），且你拥有管理员权限。
 - [ ] **安装 Python 3.10+**：打开 PowerShell 输入 `python --version` 能看到版本号即可。如果提示找不到命令，请到 Python 官网安装时**务必勾选 `Add python.exe to PATH`**。
-- [ ] **知道你的节点信息**：从你现有的 Clash / mihomo 配置里找到服务器 **IPv4 地址**、**端口（port）** 和 **SNI 域名（sni / servername）**。
+- [ ] **准备你的机场订阅或节点信息**：如果你用的是机场订阅（Clash Verge Rev / Clash Party / Mihomo Party / FlClash / v2rayN 等），**不用懂 VPS 或手抄 IP**，第 3 步提供了**一条命令自动扫描提取全部节点**的工具。
 - [ ] **准备纯英文目录**：建议把本项目放到**不含中文和空格**的路径，例如 `C:\tools\winws-dpi-shield`，避免部分 Windows 驱动或脚本解析路径出错。
 
 ---
@@ -87,9 +87,44 @@ C:\tools\winws-dpi-shield\bin\
 
 ---
 
-### 第 3 步：填写你的节点信息（只需改 3 个字段）
+### 第 3 步：获取并填入你的节点信息（机场用户推荐方式 A）
 
-用记事本或 VS Code 打开 `config\watchdog.json`，重点修改 **`primary_target`** 下面的 **3 个字段**（其余保持默认即可）：
+#### 方式 A（最推荐，一条命令自动提取全部机场节点）
+
+绝大多数同学用的是**机场订阅**，往往有几十个节点而且地址经常是域名。直接运行内置提取工具即可：
+
+```powershell
+# 自动扫描本机 Clash Verge Rev / Clash Party / Mihomo Party / FlClash / Clash for Windows 订阅文件
+powershell -ExecutionPolicy Bypass -File .\scripts\shield.ps1 import
+```
+
+如果你的订阅 `.yaml` 或节点分享链接 `.txt`（支持 `vless://` / `trojan://` / `vmess://` / `ss://` / `anytls://` 及 Base64）放在自定义位置：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\shield.ps1 import -ProfilePath "C:\路径\你的订阅.yaml"
+```
+
+**它会自动帮你完成以下全部操作**：
+1. 列出所有解析到的 **TCP 节点**（自动跳过 `Hysteria2` / `TUIC` 等纯 UDP 节点并给出提示）；
+2. 通过加密 DoH（防校园网 DNS 污染，失败自动回退系统 DNS）把节点域名批量解析为 **IPv4 地址**；
+3. 将你选定（或自动推荐最佳 TLS）的节点写入 `config\watchdog.json` 的 `primary_target` 作为健康探活目标；
+4. 把订阅里的**全部 TCP 节点 IP 与端口**写入本地 `config\airport-ips.txt`（已加入 `.gitignore`），并开启 `extra_ipset`——这样你在 Clash 里随便切换香港 / 日本 / 新加坡 / 美国节点，底层 `winws` 都会同时保护！
+
+> **进阶提示**：加 `-Auto` 参数可全程免交互，自动选择最新订阅和排名最高的 TLS 节点。
+
+#### 方式 B（手动 30 秒查看并填写）
+
+如果你更喜欢手动填写，或只用单个节点：
+
+1. **去哪找自己的节点信息？**
+   - **Clash Verge Rev / Clash Party / Mihomo Party**：左侧 **订阅 / 配置** → 右键你正在使用的订阅 → **编辑文件 / 打开文件** → 搜索 `proxies:`，就能看到每个节点的 `server`、`port` 和 `sni`（或 `servername`）。
+   - **v2rayN**：主界面双击或选中节点按回车，弹窗里直接显示 **地址（Address）**、**端口（Port）**、**SNI**。
+2. **如果 `server` 是域名不是 IP**：运行内置小工具安全解析为 IPv4（防 DNS 污染）：
+   ```powershell
+   python src\extract_nodes.py --resolve 你的节点域名
+   ```
+   （也可以用 `nslookup 你的节点域名`。）
+3. **打开 `config\watchdog.json`，修改 `primary_target` 下的 3 个字段**：
 
 ```json
 {
@@ -103,6 +138,12 @@ C:\tools\winws-dpi-shield\bin\
   "secondary_target": {
     "enabled": false               // ← 只有一个主节点时保持 false
   },
+  "extra_ipset": {
+    "enabled": false,              // ← 用方式 A 自动导入机场多节点后会自动变为 true
+    "ports": [],
+    "ips_file": "./airport-ips.txt",
+    "strategy": ""
+  },
   "cloudflare": {
     "enabled": true                // ← 不用 Cloudflare 备用端口方案可改为 false
   },
@@ -114,12 +155,6 @@ C:\tools\winws-dpi-shield\bin\
   }
 }
 ```
-
-**怎么查这三个值？**
-- 打开你 Clash / mihomo 的节点配置：
-  - `server` → 填到 `host`（如果是域名，先在 PowerShell 运行 `nslookup 你的域名` 拿到 IPv4 再填）。
-  - `port` → 填到 `port`。
-  - `sni` 或 `servername` → 填到 `sni`。
 
 > **重要**：保存文件后确保 `host` **不再是**示例占位符 `203.0.113.10`，否则第 4 步安装脚本会主动拦截提醒你修改。
 
@@ -200,16 +235,19 @@ proxies:
 在项目根目录 `C:\tools\winws-dpi-shield` 打开 PowerShell 使用：
 
 ```powershell
-# 1. 查看运行状态（计划任务 / 进程 / 驱动 / 最近 10 行日志）
+# 1. 重新导入或更新机场订阅节点 IP（机场换 IP 后执行，看门狗会自动热重载）
+powershell -ExecutionPolicy Bypass -File .\scripts\shield.ps1 import
+
+# 2. 查看运行状态（计划任务 / 进程 / 驱动 / 最近 10 行日志）
 powershell -ExecutionPolicy Bypass -File .\scripts\shield.ps1 status
 
-# 2. 手动自检并立即对目标探活一次
+# 3. 手动自检并立即对目标探活一次
 powershell -ExecutionPolicy Bypass -File .\scripts\shield.ps1 test
 
-# 3. 实时滚动查看看门狗日志（按 Ctrl+C 退出查看）
+# 4. 实时滚动查看看门狗日志（按 Ctrl+C 退出查看）
 Get-Content .\logs\watchdog.log -Tail 30 -Wait
 
-# 4. 彻底卸载（管理员运行：停任务、停驱动、并自动还原 bin\ 目录权限）
+# 5. 彻底卸载（管理员运行：停任务、停驱动、并自动还原 bin\ 目录权限）
 powershell -ExecutionPolicy Bypass -File .\scripts\shield.ps1 uninstall
 ```
 
@@ -236,16 +274,21 @@ powershell -ExecutionPolicy Bypass -File .\scripts\shield.ps1 uninstall
 
 <details>
 <summary><b>4. 我的 Clash 节点填的是域名而不是 IP，<code>host</code> 怎么填？</b></summary>
-<p>在 PowerShell 中运行 <code>nslookup 你的节点域名</code>，取返回的 IPv4 地址填入 <code>primary_target.host</code>，原来的域名填入 <code>primary_target.sni</code>。</p>
+<p>推荐直接运行 <code>.\scripts\shield.ps1 import</code> 自动解析全部节点；如果只想查单个域名，运行 <code>python src\extract_nodes.py --resolve 你的节点域名</code>（优先走加密 DoH，防 DNS 污染），取返回的 IPv4 地址填入 <code>primary_target.host</code>，原域名填入 <code>primary_target.sni</code>。</p>
 </details>
 
 <details>
-<summary><b>5. 安装后无法修改或删除 <code>bin\</code> 里的文件，提示拒绝访问？</b></summary>
+<summary><b>5. 机场订阅里哪些节点适合本工具？</b></summary>
+<p><code>VLESS</code> / <code>Trojan</code> / <code>AnyTLS</code> / <code>VMess</code> / <code>Shadowsocks</code> 等 <b>TCP 协议节点</b>均受保护；而 <code>Hysteria2</code> / <code>TUIC</code> 属于纯 UDP 协议，在封禁非 53 UDP 的校园网中无法靠 TCP <code>winws</code> 解封，导入工具会自动跳过并提示，请在 Clash 中切换为 TCP 节点使用。</p>
+</details>
+
+<details>
+<summary><b>6. 安装后无法修改或删除 <code>bin\</code> 里的文件，提示拒绝访问？</b></summary>
 <p>这是正常的安全加固效果：因为看门狗以 <code>SYSTEM</code> 权限开机自启，安装脚本锁定了 NTFS 写入权限以防本地提权。需要升级二进制或删除文件夹时，请先用管理员 PowerShell 运行 <code>.\scripts\shield.ps1 uninstall</code>，脚本会自动帮你 <code>/reset</code> 恢复默认权限。</p>
 </details>
 
 <details>
-<summary><b>6. 直连 443 仍被彻底掐断，或下载大文件卡死在 27 KB？</b></summary>
+<summary><b>7. 直连 443 仍被彻底掐断，或下载大文件卡死在 27 KB？</b></summary>
 <p>可以启用 Cloudflare 备用 HTTP 端口透明桥接方案（方案 2A），按 <a href="docs/CLOUDFLARE_SETUP.md"><code>docs/CLOUDFLARE_SETUP.md</code></a> 配置好域名后，运行 <code>python src\update_cf_pool.py</code> 与 <code>python src\crlf_bridge.py --test</code> 自检，再用 <code>.\scripts\shield.ps1 install -WithBridge</code> 一键启动。</p>
 </details>
 
@@ -297,13 +340,14 @@ winws-dpi-shield/
 │   ├── ARCHITECTURE.md                   # 四层封控模型与遥测白皮书
 │   └── CLOUDFLARE_SETUP.md               # Cloudflare 方案 2A 配置手册
 ├── scripts/
-│   ├── shield.ps1                        # 统一管理 CLI (init/test/status/install/uninstall)
+│   ├── shield.ps1                        # 统一管理 CLI (init/import/test/status/install/uninstall)
 │   ├── install-watchdog-task.ps1         # SYSTEM 看门狗 + ACL 加固安装
 │   ├── install-bridge-task.ps1           # CRLF 桥接自启任务安装
 │   ├── configure-doh.ps1                 # Windows 11 系统级 DoH 配置
 │   └── generate_charts.py                # 遥测图表生成脚本
 ├── src/
-│   ├── watchdog.py                       # Watchdog v3 核心（热重载/5MB日志轮转/--probe-once）
+│   ├── extract_nodes.py                  # 零依赖机场订阅/Clash 节点提取与 DoH 解析工具
+│   ├── watchdog.py                       # Watchdog v3 核心（热重载/多节点 ipset/5MB 日志轮转）
 │   ├── crlf_bridge.py                    # RFC 7230 前导 CRLF 透明桥
 │   ├── update_cf_pool.py                 # 亚太边缘池更新器
 │   └── dpi_phase_monitor.py              # 相位监测与 ByeDPI 验活工具

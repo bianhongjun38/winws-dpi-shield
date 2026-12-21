@@ -2,6 +2,17 @@
 
 All notable changes to `winws-dpi-shield` are documented in this file.
 
+## [v1.2.0] - 2026-12-21
+
+### Added
+- **Zero-dependency airport node extractor (`src/extract_nodes.py`)**: scans common Windows Clash/mihomo profile directories (`--scan`), parses block & inline-flow Clash YAML as well as share-link lists / base64 bundles (`vless://`, `trojan://`, `vmess://`, `ss://`, `anytls://`, `hysteria2://`, `tuic://`), skips UDP-only protocols, resolves domains to IPv4 via anti-poisoning DoH (with system DNS fallback), and supports standalone `--resolve <domain>`.
+- **`shield.ps1 import` command**: one-command workflow (supports `-ProfilePath` and `-Auto`) that updates `primary_target` and writes all resolved airport TCP node IPs to `config/airport-ips.txt`.
+- **Multi-node `extra_ipset` support in `src/watchdog.py` and `config/watchdog.example.json`**: protects all imported airport TCP node IPs & ports simultaneously via a dedicated `winws` `--new` profile.
+- **Nanny-level airport setup guide in `README.md`**: added step-by-step automated import + manual Clash/v2rayN lookup instructions and UDP-only protocol FAQ (homepage contains zero promo video links).
+
+### Changed
+- Added `config/airport-ips.txt` and `config/*.local.txt` to `.gitignore` to keep local user node IPs out of Git.
+
 ## [v1.1.0] - 2026-12-21
 
 ### Added
