@@ -2,6 +2,25 @@
 
 All notable changes to `winws-dpi-shield` are documented in this file.
 
+## [v1.4.0] - 2026-12-25
+
+### Added
+- **Full dual-engine CLI & installer support (`scripts/shield.ps1`, `scripts/install-watchdog-task.ps1`)**: `init`, `test`, `status`, `install`, and `uninstall` now manage both `bin\zapret2\winws2.exe` (v2) and `bin\zapret\winws.exe` (v1) simultaneously, with binary-only Defender exclusions for both engines and `logs\watchdog-status.json` snapshot telemetry in `shield.ps1 status`.
+- **Multi-subnet & WebSocket-verified CF pool updater (`src/update_cf_pool.py`)**: adds physical NIC source-IP binding (bypassing Clash TUN), optional `--ws-host`/`--ws-path`/`--ws-port` real WebSocket Upgrade validation, `/16` & `/24` subnet-diversity ranking to eliminate single-subnet wipeouts, and AliDNS `223.5.5.5` default DoH.
+- **SYSTEM task resilience**: `install-watchdog-task.ps1` increases automatic failure recovery to `RestartCount 5` (`PT1M`).
+
+### Fixed
+- **Prevented empty-DACL `PermissionError` startup crash in `src/watchdog.py`**: `winws2_available()` now verifies real file readability (`open(..., "rb").read(1)`) instead of trusting `os.path.exists()`; `start_engine()` and `start_ciadpi()` catch `OSError` and automatically fall back to `winws.exe` instead of crashing; added outer loop exception self-healing.
+- **Fixed Windows `icacls` NTFS ACL propagation bug in `scripts/install-watchdog-task.ps1`**: applies `/inheritance:r /grant:r ...(OI)(CI)...` to parent directories only (never combined with `/T`), followed by `icacls "$dir\*" /reset /T /C` so child files and `lua\` scripts cleanly inherit `SYSTEM:F / Admins:F / User:RX`.
+
+## [v1.3.0] - 2026-12-23
+
+### Added
+- **First-class `zapret2` (`winws2.exe`) dual-engine support in `src/watchdog.py`**: supports actively maintained `bol-van/zapret2` (`v1.0.9+`) with Lua desync (`--out-range=-d10 --lua-desync=syndata --lua-desync=fake:blob=fake_default_tls/http:tcp_seq=-10000`), outbound-only `--wf-tcp-out`, default `--wf-tcp-empty=0` (~50% lower WinDivert CPU overhead on downloads), and `--wf-priority`.
+- **Automatic zero-risk fallback**: when `engine` is `"auto"` or `"winws2"` with `"winws2_fallback": true`, watchdog automatically falls back to `winws.exe` (`zapret v72.13`) if `winws2` binaries/Lua scripts are missing, exit unexpectedly, or exhaust their strategy pool.
+- **Physical NIC direct-probe binding**: `detect_physical_source_ip()` binds probes to the active physical IPv4 interface (skipping `198.18.x.x` TUN adapters) so health checks always verify the true campus network path instead of looping through Clash/Mihomo TUN.
+- **Atomic health snapshot (`logs/watchdog-status.json`)**: records active engine, strategy index, rotation count, source IP, and probe summary each round.
+
 ## [v1.2.0] - 2026-12-21
 
 ### Added

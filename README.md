@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-0ea5e9.svg?style=flat-square" alt="Windows" />
   <img src="https://img.shields.io/badge/Python-3.10%2B-3b82f6.svg?style=flat-square" alt="Python" />
   <img src="https://img.shields.io/badge/Clash%20%2F%20mihomo-Ready-10b981.svg?style=flat-square" alt="Clash mihomo Ready" />
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Release-v1.2.0-a78bfa.svg?style=flat-square" alt="Release v1.2.0" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Release-v1.4.0-a78bfa.svg?style=flat-square" alt="Release v1.4.0" /></a>
 </p>
 
 **突破校园网封锁，让 Clash / mihomo 节点一键全绿、开机静默稳连**
@@ -65,15 +65,24 @@ powershell -ExecutionPolicy Bypass -File .\scripts\shield.ps1 init
 
 | 组件 | 是否必需 | 官方下载地址 | 需要提取的文件 | 放置位置 |
 |---|---|---|---|---|
-| **zapret** | **必需** | [bol-van/zapret Releases](https://github.com/bol-van/zapret/releases) | 下载最新 `zapret-v*.zip`，打开 `binaries\windows-x86_64\`，提取 `winws.exe`、`WinDivert.dll`、`WinDivert64.sys` | `bin\zapret\` |
-| **byedpi** | 推荐（双引擎备援） | [hufrea/byedpi Releases](https://github.com/hufrea/byedpi/releases) | 下载 Windows `x86_64` 压缩包，提取 `ciadpi.exe` | `bin\byedpi\` |
+| **zapret2 (`winws2`)** | **推荐（新一代活跃维护引擎）** | [bol-van/zapret2 Releases](https://github.com/bol-van/zapret2/releases) | 下载最新 `zapret2-v*.zip`，提取 `binaries\windows-x86_64\` 全部文件（`winws2.exe`、`WinDivert.dll`、`WinDivert64.sys`、`cygwin1.dll` 等）及 `lua\` 目录下 `zapret-lib.lua`、`zapret-antidpi.lua` | `bin\zapret2\` 与 `bin\zapret2\lua\` |
+| **zapret (`winws`)** | **推荐（稳定回退引擎，二选一或双备）** | [bol-van/zapret Releases](https://github.com/bol-van/zapret/releases) | 下载 `zapret-v72.13.zip`，打开 `binaries\windows-x86_64\`，提取 `winws.exe`、`WinDivert.dll`、`WinDivert64.sys` | `bin\zapret\` |
+| **byedpi (`ciadpi`)** | 推荐（L7 正交双引擎备援） | [hufrea/byedpi Releases](https://github.com/hufrea/byedpi/releases) | 下载 Windows `x86_64` 压缩包，提取 `ciadpi.exe` | `bin\byedpi\` |
 | **CloudflareSpeedTest** | 可选（仅 CF 方案用） | [XIU2/CloudflareSpeedTest Releases](https://github.com/XIU2/CloudflareSpeedTest/releases) | `cfst.exe` | `bin\cfst\` |
 
-放好后，目录结构应该长这样：
+放好后，目录结构应该长这样（`zapret2` 与 `zapret` 可同时放置，看门狗优先运行 `winws2`，异常时自动无缝回退 `winws`）：
 
 ```text
 C:\tools\winws-dpi-shield\bin\
-├── zapret\
+├── zapret2\               （推荐：活跃维护 v2 引擎）
+│   ├── winws2.exe
+│   ├── WinDivert.dll
+│   ├── WinDivert64.sys
+│   ├── cygwin1.dll
+│   └── lua\
+│       ├── zapret-lib.lua
+│       └── zapret-antidpi.lua
+├── zapret\                （经典 v1 回退引擎）
 │   ├── winws.exe
 │   ├── WinDivert.dll
 │   └── WinDivert64.sys
@@ -347,9 +356,9 @@ winws-dpi-shield/
 │   └── generate_charts.py                # 遥测图表生成脚本
 ├── src/
 │   ├── extract_nodes.py                  # 零依赖机场订阅/Clash 节点提取与 DoH 解析工具
-│   ├── watchdog.py                       # Watchdog v3 核心（热重载/多节点 ipset/5MB 日志轮转）
+│   ├── watchdog.py                       # Watchdog v4 双引擎核心（winws2+winws 自动回退/可读性容错/热重载/状态快照）
 │   ├── crlf_bridge.py                    # RFC 7230 前导 CRLF 透明桥
-│   ├── update_cf_pool.py                 # 亚太边缘池更新器
+│   ├── update_cf_pool.py                 # 跨网段亚太边缘池更新器（物理网卡探测 + 可选 WS 实测）
 │   └── dpi_phase_monitor.py              # 相位监测与 ByeDPI 验活工具
 ├── CHANGELOG.md                          # 版本更新记录
 ├── LICENSE                               # MIT License

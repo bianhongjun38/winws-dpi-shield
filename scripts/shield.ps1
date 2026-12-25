@@ -1,8 +1,9 @@
 ﻿<#
 .SYNOPSIS
-    Unified management CLI for winws-dpi-shield (init / test / status / install / uninstall).
+    Unified management CLI for winws-dpi-shield (init / import / test / status / install / uninstall).
 .EXAMPLE
     .\scripts\shield.ps1 init
+    .\scripts\shield.ps1 import
     .\scripts\shield.ps1 test
     .\scripts\shield.ps1 status
     .\scripts\shield.ps1 install -WithBridge -WithDoH
@@ -28,12 +29,16 @@ $WatchEx    = Join-Path $CfgDir 'watchdog.example.json'
 $PoolCfg    = Join-Path $CfgDir 'cf-pool.json'
 $PoolEx     = Join-Path $CfgDir 'cf-pool.example.json'
 $WinwsDir   = Join-Path $RepoRoot 'bin\zapret'
+$Winws2Dir  = Join-Path $RepoRoot 'bin\zapret2'
 $ByedpiDir  = Join-Path $RepoRoot 'bin\byedpi'
 $WinwsExe   = Join-Path $WinwsDir 'winws.exe'
+$Winws2Exe  = Join-Path $Winws2Dir 'winws2.exe'
+$Winws2Lua  = Join-Path $Winws2Dir 'lua\zapret-lib.lua'
 $CiadpiExe  = Join-Path $ByedpiDir 'ciadpi.exe'
 $WatchdogPy = Join-Path $RepoRoot 'src\watchdog.py'
 $ExtractPy  = Join-Path $RepoRoot 'src\extract_nodes.py'
 $LogFile    = Join-Path $LogsDir 'watchdog.log'
+$StatusFile = Join-Path $LogsDir 'watchdog-status.json'
 
 $WatchTaskName  = 'WinwsDpiShield-Watchdog'
 $BridgeTaskName = 'WinwsDpiShield-CRLFBridge'
@@ -42,6 +47,18 @@ function Get-PythonPath {
     $cmd = Get-Command python.exe -ErrorAction SilentlyContinue
     if (-not $cmd) { throw 'python.exe not found in PATH.' }
     return $cmd.Source
+}
+
+function Test-ReadableFile {
+    param([string]$Path)
+    if (-not (Test-Path $Path)) { return $false }
+    try {
+        $fs = [System.IO.File]::OpenRead($Path)
+        $fs.Close()
+        return $true
+    } catch {
+        return $false
+    }
 }
 
 function Test-IsPlaceholderHost {
@@ -58,12 +75,12 @@ function Test-IsPlaceholderHost {
 
 function Show-Help {
     Write-Host ''
-    Write-Host 'winws-dpi-shield unified CLI' -ForegroundColor Cyan
-    Write-Host '----------------------------'
-    Write-Host '  .\scripts\shield.ps1 init       Copy config templates and check required binaries'
+    Write-Host 'winws-dpi-shield unified CLI (v1.4.0 dual-engine)' -ForegroundColor Cyan
+    Write-Host '-------------------------------------------------'
+    Write-Host '  .\scripts\shield.ps1 init       Copy config templates and check winws2 / winws / byedpi binaries'
     Write-Host '  .\scripts\shield.ps1 import     Auto-extract Clash/airport nodes into watchdog.json & airport-ips.txt'
     Write-Host '  .\scripts\shield.ps1 test       Dry-run config & command lines (+ probe-once if configured)'
-    Write-Host '  .\scripts\shield.ps1 status     Show task, process, WinDivert driver & recent log status'
+    Write-Host '  .\scripts\shield.ps1 status     Show task, process, WinDivert, status snapshot & recent log'
     Write-Host '  .\scripts\shield.ps1 install    Install SYSTEM watchdog (optional: -WithBridge -WithDoH)'
     Write-Host '  .\scripts\shield.ps1 uninstall  Stop tasks/driver and restore NTFS ACLs (Admin required)'
     Write-Host ''
@@ -100,16 +117,18 @@ switch ($Action) {
         New-Item -ItemType Directory -Force -Path $LogsDir | Out-Null
 
         Write-Host '[2/2] Checking upstream binaries...' -ForegroundColor Cyan
-        $winwsOk  = Test-Path $WinwsExe
-        $ciadpiOk = Test-Path $CiadpiExe
-        Write-Host ("  bin\zapret\winws.exe  : " + $(if ($winwsOk)  { 'OK' } else { 'MISSING (see bin\README.md)' })) -ForegroundColor $(if ($winwsOk) { 'Green' } else { 'Yellow' })
-        Write-Host ("  bin\byedpi\ciadpi.exe : " + $(if ($ciadpiOk) { 'OK' } else { 'MISSING (optional L7 backup, see bin\README.md)' })) -ForegroundColor $(if ($ciadpiOk) { 'Green' } else { 'Yellow' })
+        $winws2Ok = (Test-ReadableFile $Winws2Exe) -and (Test-ReadableFile $Winws2Lua)
+        $winwsOk  = Test-ReadableFile $WinwsExe
+        $ciadpiOk = Test-ReadableFile $CiadpiExe
+        Write-Host ("  bin\zapret2\winws2.exe : " + $(if ($winws2Ok) { 'OK (recommended v2 engine)' } else { 'MISSING (optional/recommended, see bin\README.md)' })) -ForegroundColor $(if ($winws2Ok) { 'Green' } else { 'Yellow' })
+        Write-Host ("  bin\zapret\winws.exe   : " + $(if ($winwsOk)  { 'OK (v1 fallback engine)' } else { 'MISSING (see bin\README.md)' })) -ForegroundColor $(if ($winwsOk) { 'Green' } else { 'Yellow' })
+        Write-Host ("  bin\byedpi\ciadpi.exe  : " + $(if ($ciadpiOk) { 'OK (L7 orthogonal backup)' } else { 'MISSING (optional L7 backup, see bin\README.md)' })) -ForegroundColor $(if ($ciadpiOk) { 'Green' } else { 'Yellow' })
 
         Write-Host ''
         Write-Host 'Next steps:' -ForegroundColor Cyan
-        Write-Host '  1. Edit config\watchdog.json and replace primary_target.host/port/sni with your real server.'
-        if (-not $winwsOk) {
-            Write-Host '  2. Download zapret (winws.exe, WinDivert.dll, WinDivert64.sys) into bin\zapret\.'
+        Write-Host '  1. Run .\scripts\shield.ps1 import (or edit config\watchdog.json primary_target).'
+        if (-not $winws2Ok -and -not $winwsOk) {
+            Write-Host '  2. Download zapret2 (into bin\zapret2\) and/or zapret (into bin\zapret\) per bin\README.md.'
             Write-Host '  3. Run: .\scripts\shield.ps1 test'
         } else {
             Write-Host '  2. Run: .\scripts\shield.ps1 test'
@@ -137,10 +156,12 @@ switch ($Action) {
     'test' {
         $py = Get-PythonPath
         $cfgToUse = if (Test-Path $WatchCfg) { $WatchCfg } else { $WatchEx }
+        $winws2Ok = (Test-ReadableFile $Winws2Exe) -and (Test-ReadableFile $Winws2Lua)
         Write-Host "[1/2] Binary & config check (using $(Split-Path -Leaf $cfgToUse))..." -ForegroundColor Cyan
-        Write-Host ("  config file           : " + $(if (Test-Path $WatchCfg) { 'config\watchdog.json' } else { 'config\watchdog.example.json (template)' }))
-        Write-Host ("  bin\zapret\winws.exe  : " + $(if (Test-Path $WinwsExe)  { 'OK' } else { 'MISSING' }))
-        Write-Host ("  bin\byedpi\ciadpi.exe : " + $(if (Test-Path $CiadpiExe) { 'OK' } else { 'MISSING' }))
+        Write-Host ("  config file            : " + $(if (Test-Path $WatchCfg) { 'config\watchdog.json' } else { 'config\watchdog.example.json (template)' }))
+        Write-Host ("  bin\zapret2\winws2.exe : " + $(if ($winws2Ok) { 'OK' } else { 'MISSING / UNREADABLE' }))
+        Write-Host ("  bin\zapret\winws.exe   : " + $(if (Test-ReadableFile $WinwsExe) { 'OK' } else { 'MISSING / UNREADABLE' }))
+        Write-Host ("  bin\byedpi\ciadpi.exe  : " + $(if (Test-ReadableFile $CiadpiExe) { 'OK' } else { 'MISSING / UNREADABLE' }))
         Write-Host ''
         Write-Host '[2/2] Running watchdog dry-run...' -ForegroundColor Cyan
         & $py $WatchdogPy --config $cfgToUse --dry-run
@@ -172,7 +193,7 @@ switch ($Action) {
         }
 
         Write-Host '[Processes]'
-        foreach ($pn in @('winws', 'ciadpi')) {
+        foreach ($pn in @('winws2', 'winws', 'ciadpi')) {
             $procs = @(Get-Process -Name $pn -ErrorAction SilentlyContinue)
             if ($procs.Count -gt 0) {
                 $pids = ($procs | ForEach-Object { $_.Id }) -join ', '
@@ -189,6 +210,17 @@ switch ($Action) {
             Write-Host ("  " + $stateLine.Line.Trim())
         } else {
             Write-Host '  not loaded'
+        }
+
+        if (Test-Path $StatusFile) {
+            Write-Host '[Status Snapshot]'
+            try {
+                $st = Get-Content -Path $StatusFile -Raw -Encoding UTF8 | ConvertFrom-Json
+                Write-Host ("  updated={0} engine={1} strategy=#{2} rotations={3} src_ip={4}" -f $st.updated_at, $st.engine, $st.strategy_idx, $st.rotations, $st.direct_src_ip)
+                if ($st.summary) { Write-Host ("  summary: " + $st.summary) }
+            } catch {
+                Write-Host "  (unreadable status snapshot)"
+            }
         }
 
         Write-Host '[Recent Watchdog Log]'
@@ -228,13 +260,14 @@ switch ($Action) {
         }
 
         Write-Host '[2/3] Stopping processes and WinDivert driver...' -ForegroundColor Cyan
-        Get-Process -Name 'winws', 'ciadpi' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        Get-Process -Name 'winws', 'winws2', 'ciadpi' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
         & sc.exe stop windivert 2>$null | Out-Null
 
         Write-Host '[3/3] Restoring inherited NTFS ACLs...' -ForegroundColor Cyan
-        foreach ($dirPath in @($WinwsDir, $ByedpiDir)) {
+        foreach ($dirPath in @($WinwsDir, $Winws2Dir, $ByedpiDir)) {
             if (Test-Path $dirPath) {
-                & icacls $dirPath /reset /T | Out-Null
+                & takeown /F $dirPath /A /R /D Y 2>$null | Out-Null
+                & icacls $dirPath /reset /T /C | Out-Null
                 Write-Host "  Reset ACL: $dirPath"
             }
         }

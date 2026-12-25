@@ -1,6 +1,11 @@
 {
+  "engine": "auto",
+  "winws2_fallback": true,
+  "wf_priority": 1000,
   "paths": {
     "winws_exe": "../bin/zapret/winws.exe",
+    "winws2_exe": "../bin/zapret2/winws2.exe",
+    "winws2_lua_dir": "../bin/zapret2/lua",
     "ciadpi_exe": "../bin/byedpi/ciadpi.exe",
     "log_file": "../logs/watchdog.log",
     "cf_ranges_file": "./cf-official-ranges.txt"
@@ -24,12 +29,14 @@
     "enabled": false,
     "ports": [],
     "ips_file": "./airport-ips.txt",
-    "strategy": ""
+    "strategy": "",
+    "strategy_v2": ""
   },
   "cloudflare": {
     "enabled": true,
     "ports": [8880, 2052, 2082, 2086, 2095],
-    "strategy": "--dpi-desync=syndata,fake --dpi-desync-fooling=badseq"
+    "strategy": "--dpi-desync=syndata,fake --dpi-desync-fooling=badseq",
+    "strategy_v2": "--out-range=-d10 --lua-desync=syndata --lua-desync=fake:blob=fake_default_http:tcp_seq=-10000"
   },
   "byedpi": {
     "enabled": true,
@@ -48,5 +55,11 @@
     "--dpi-desync=syndata,fake --dpi-desync-fooling=badseq --dpi-desync-repeats=3",
     "--dpi-desync=syndata,fake,multisplit --dpi-desync-split-pos=1,midsld --dpi-desync-fooling=badseq",
     "--dpi-desync=syndata,fake --dpi-desync-fooling=badseq --dpi-desync-fake-tls-mod=rnd,rndsni,dupsid"
+  ],
+  "strategies_v2": [
+    "--out-range=-d10 --lua-desync=syndata --lua-desync=fake:blob={blob}:tcp_seq=-10000",
+    "--out-range=-d10 --lua-desync=syndata --lua-desync=fake:blob={blob}:tcp_seq=-10000:repeats=3",
+    "--out-range=-d10 --lua-desync=syndata --lua-desync=fake:blob={blob}:tcp_seq=-10000 --lua-desync=multisplit:pos=1,midsld",
+    "--out-range=-d10 --lua-desync=syndata --lua-desync=fake:blob={blob}:tcp_seq=-10000:tls_mod=rnd,rndsni,dupsid"
   ]
 }

@@ -1,13 +1,17 @@
 # -*- coding: utf-8 -*-
 """
-watchdog.py -- Anti-poisoning multi-target DPI desync watchdog (v3 architecture).
+watchdog.py -- Dual-engine anti-poisoning multi-target DPI desync watchdog (v4 / v1.3.0).
 
 Key capabilities:
-1. Separates SYN_TIMEOUT (IP-level cooldown/blacklist) from TLS_FAIL (DPI signature mismatch):
+1. Dual-engine support: actively maintained zapret2 (winws2.exe + Lua syndata/fake/tcp_seq,
+   outbound-only --wf-tcp-out & default --wf-tcp-empty=0 for ~50% lower download CPU overhead)
+   with seamless automatic fallback to legacy zapret (winws.exe).
+2. Separates SYN_TIMEOUT (IP-level cooldown/blacklist) from TLS_FAIL (DPI signature mismatch):
    never rotates strategies during SYN cooldown, preventing self-poisoning on unban.
-2. Curated syndata-only strategy pool with automatic fallback to optimal primary strategy #0.
-3. Co-supervises user-mode byedpi (ciadpi.exe) SOCKS5 L7 engine with optional cert pinning.
-4. Supports JSON hot-reload for primary relay, optional secondary target, and Cloudflare 5-port ipset.
+3. Physical NIC source-IP binding for probes (avoids Mihomo/Clash TUN double-hop false positives).
+4. Co-supervises user-mode byedpi (ciadpi.exe) SOCKS5 L7 engine with optional cert pinning.
+5. Supports JSON hot-reload for primary/secondary/extra_ipset/Cloudflare profiles and writes
+   an atomic watchdog-status.json health snapshot every round.
 """
 import argparse
 import hashlib
@@ -33,6 +37,17 @@ DEFAULT_STRATEGIES = [
     "--dpi-desync=syndata,fake --dpi-desync-fooling=badseq --dpi-desync-fake-tls-mod=rnd,rndsni,dupsid",
 ]
 
+DEFAULT_STRATEGIES_V2 = [
+    "--out-range=-d10 --lua-desync=syndata --lua-desync=fake:blob={blob}:tcp_seq=-10000",
+    "--out-range=-d10 --lua-desync=syndata --lua-desync=fake:blob={blob}:tcp_seq=-10000:repeats=3",
+    "--out-range=-d10 --lua-desync=syndata --lua-desync=fake:blob={blob}:tcp_seq=-10000 --lua-desync=multisplit:pos=1,midsld",
+    "--out-range=-d10 --lua-desync=syndata --lua-desync=fake:blob={blob}:tcp_seq=-10000:tls_mod=rnd,rndsni,dupsid",
+]
+
+DEFAULT_CF_STRATEGY_V2 = (
+    "--out-range=-d10 --lua-desync=syndata --lua-desync=fake:blob=fake_default_http:tcp_seq=-10000"
+)
+
 
 def resolve_path(base_dir: str, raw_path: str) -> str:
     if not raw_path:
@@ -57,10 +72,23 @@ def load_config(config_path: str) -> dict:
     if not strategies:
         strategies = list(DEFAULT_STRATEGIES)
 
+    strategies_v2 = [str(s).strip() for s in raw.get("strategies_v2", []) if str(s).strip()]
+    if not strategies_v2:
+        strategies_v2 = list(DEFAULT_STRATEGIES_V2)
+
+    engine = str(raw.get("engine", "auto")).strip().lower()
+    if engine not in ("auto", "winws", "winws2"):
+        engine = "auto"
+
     return {
         "config_path": config_path,
+        "engine": engine,
+        "winws2_fallback": bool(raw.get("winws2_fallback", True)),
+        "wf_priority": int(raw.get("wf_priority", 1000)),
         "paths": {
             "winws_exe": resolve_path(cfg_dir, paths_raw.get("winws_exe", "../bin/zapret/winws.exe")),
+            "winws2_exe": resolve_path(cfg_dir, paths_raw.get("winws2_exe", "../bin/zapret2/winws2.exe")),
+            "winws2_lua_dir": resolve_path(cfg_dir, paths_raw.get("winws2_lua_dir", "../bin/zapret2/lua")),
             "ciadpi_exe": resolve_path(cfg_dir, paths_raw.get("ciadpi_exe", "../bin/byedpi/ciadpi.exe")),
             "log_file": resolve_path(cfg_dir, paths_raw.get("log_file", "../logs/watchdog.log")),
             "cf_ranges_file": resolve_path(cfg_dir, paths_raw.get("cf_ranges_file", "./cf-official-ranges.txt")),
@@ -85,11 +113,13 @@ def load_config(config_path: str) -> dict:
             "enabled": bool(extra_raw.get("enabled", False)),
             "ports": [str(int(p)) for p in extra_raw.get("ports", [])],
             "strategy": str(extra_raw.get("strategy", "")).strip(),
+            "strategy_v2": str(extra_raw.get("strategy_v2", "")).strip(),
         },
         "cloudflare": {
             "enabled": bool(cf_raw.get("enabled", True)),
             "ports": [str(int(p)) for p in cf_raw.get("ports", [8880, 2052, 2082, 2086, 2095])],
             "strategy": str(cf_raw.get("strategy", DEFAULT_STRATEGIES[0])).strip() or DEFAULT_STRATEGIES[0],
+            "strategy_v2": str(cf_raw.get("strategy_v2", DEFAULT_CF_STRATEGY_V2)).strip() or DEFAULT_CF_STRATEGY_V2,
         },
         "byedpi": {
             "enabled": bool(bd_raw.get("enabled", True)),
@@ -104,7 +134,45 @@ def load_config(config_path: str) -> dict:
             "primary_retry_rounds": int(timing_raw.get("primary_retry_rounds", 20)),
         },
         "strategies": strategies,
+        "strategies_v2": strategies_v2,
     }
+
+
+def _is_readable_file(path: str) -> bool:
+    try:
+        with open(path, "rb") as f:
+            f.read(1)
+        return True
+    except OSError:
+        return False
+
+
+def winws2_available(cfg: dict) -> bool:
+    exe = cfg["paths"]["winws2_exe"]
+    lua_dir = cfg["paths"]["winws2_lua_dir"]
+    return all(
+        _is_readable_file(p)
+        for p in (
+            exe,
+            os.path.join(lua_dir, "zapret-lib.lua"),
+            os.path.join(lua_dir, "zapret-antidpi.lua"),
+        )
+    )
+
+
+def resolve_engine(cfg: dict) -> str:
+    pref = cfg["engine"]
+    has_v2 = winws2_available(cfg)
+    has_v1 = _is_readable_file(cfg["paths"]["winws_exe"])
+    if pref == "winws2":
+        if has_v2:
+            return "winws2"
+        if cfg["winws2_fallback"] and has_v1:
+            return "winws"
+        return "winws2"
+    if pref == "auto":
+        return "winws2" if has_v2 else "winws"
+    return "winws"
 
 
 def log(log_file: str, msg: str):
@@ -119,6 +187,21 @@ def log(log_file: str, msg: str):
                 f.write(line + "\n")
         except Exception:
             pass
+
+
+def write_status_snapshot(cfg: dict, payload: dict):
+    log_file = cfg["paths"].get("log_file", "")
+    if not log_file:
+        return
+    status_path = os.path.join(os.path.dirname(log_file), "watchdog-status.json")
+    try:
+        os.makedirs(os.path.dirname(status_path), exist_ok=True)
+        tmp = status_path + ".tmp"
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, status_path)
+    except Exception:
+        pass
 
 
 def stderr_log_path(cfg: dict) -> str:
@@ -138,6 +221,26 @@ def read_stderr_tail(cfg: dict, limit: int = 200) -> str:
         return data[-limit:] if len(data) > limit else data
     except Exception:
         return ""
+
+
+def detect_physical_source_ip(target_host: str = "") -> str | None:
+    """Detect local physical IPv4 (skipping 198.18.x.x TUN fake-ip adapters) for direct probes."""
+    probes = [p for p in (target_host, "172.16.0.1", "192.168.1.1", "223.5.5.5") if p]
+    for probe_ip in probes:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            s.connect((probe_ip, 80))
+            ip = s.getsockname()[0]
+            if ip and not ip.startswith(("127.", "198.18.", "169.254.")):
+                return ip
+        except Exception:
+            pass
+        finally:
+            try:
+                s.close()
+            except Exception:
+                pass
+    return None
 
 
 def verify_tls_socket(sock: socket.socket, sni: str, expected_fp: str = "", log_file: str = ""):
@@ -161,11 +264,23 @@ def verify_tls_socket(sock: socket.socket, sni: str, expected_fp: str = "", log_
             pass
 
 
-def probe_target(host: str, port: int, sni: str, expected_fp: str = "", log_file: str = ""):
+def probe_target(host: str, port: int, sni: str, expected_fp: str = "", log_file: str = "", src_ip: str | None = None):
     s = None
     try:
-        s = socket.create_connection((host, port), timeout=5)
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.settimeout(5)
+        if src_ip:
+            try:
+                s.bind((src_ip, 0))
+            except Exception:
+                pass
+        s.connect((host, port))
     except Exception as exc:
+        if s is not None:
+            try:
+                s.close()
+            except Exception:
+                pass
         return "SYN_TIMEOUT", type(exc).__name__
 
     try:
@@ -219,6 +334,11 @@ def stop_proc(image_name: str):
         subprocess.run(["taskkill", "/F", "/IM", image_name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def stop_all_engines():
+    stop_proc("winws.exe")
+    stop_proc("winws2.exe")
+
+
 def has_ipset_entries(path: str) -> bool:
     if not path or not os.path.exists(path):
         return False
@@ -233,8 +353,7 @@ def has_ipset_entries(path: str) -> bool:
     return False
 
 
-def build_winws_args(strategy: str, cfg: dict) -> list[str]:
-    winws_exe = cfg["paths"]["winws_exe"]
+def collect_wf_ports(cfg: dict) -> tuple[list[str], bool, bool]:
     primary = cfg["primary_target"]
     secondary = cfg["secondary_target"]
     extra = cfg["extra_ipset"]
@@ -257,7 +376,19 @@ def build_winws_args(strategy: str, cfg: dict) -> list[str]:
         for p in cf["ports"]:
             if p not in wf_ports:
                 wf_ports.append(p)
+    return wf_ports, extra_enabled, cf_enabled
 
+
+def build_winws_args(strategy: str, cfg: dict) -> list[str]:
+    winws_exe = cfg["paths"]["winws_exe"]
+    primary = cfg["primary_target"]
+    secondary = cfg["secondary_target"]
+    extra = cfg["extra_ipset"]
+    extra_file = cfg["paths"]["extra_ipset_file"]
+    cf = cfg["cloudflare"]
+    cf_ranges = cfg["paths"]["cf_ranges_file"]
+
+    wf_ports, extra_enabled, cf_enabled = collect_wf_ports(cfg)
     args = [winws_exe, "--wf-l3=ipv4", f'--wf-tcp={",".join(wf_ports)}']
     has_profile = False
 
@@ -286,14 +417,69 @@ def build_winws_args(strategy: str, cfg: dict) -> list[str]:
     return args
 
 
+def build_winws2_args(strategy_tpl: str, cfg: dict) -> list[str]:
+    winws2_exe = cfg["paths"]["winws2_exe"]
+    lua_dir = cfg["paths"]["winws2_lua_dir"]
+    primary = cfg["primary_target"]
+    secondary = cfg["secondary_target"]
+    extra = cfg["extra_ipset"]
+    extra_file = cfg["paths"]["extra_ipset_file"]
+    cf = cfg["cloudflare"]
+    cf_ranges = cfg["paths"]["cf_ranges_file"]
+
+    wf_ports, extra_enabled, cf_enabled = collect_wf_ports(cfg)
+    tls_strat = strategy_tpl.format(blob="fake_default_tls")
+    args = [
+        winws2_exe,
+        "--wf-l3=ipv4",
+        f'--wf-tcp-out={",".join(wf_ports)}',
+        f'--wf-priority={cfg["wf_priority"]}',
+        f'--lua-init=@{os.path.join(lua_dir, "zapret-lib.lua")}',
+        f'--lua-init=@{os.path.join(lua_dir, "zapret-antidpi.lua")}',
+    ]
+    has_profile = False
+
+    if primary["host"]:
+        args += [f'--filter-tcp={primary["port"]}', f'--ipset-ip={primary["host"]}'] + tls_strat.split()
+        has_profile = True
+
+    if secondary["enabled"] and secondary["host"]:
+        if has_profile:
+            args.append("--new")
+        args += [f'--filter-tcp={secondary["port"]}', f'--ipset-ip={secondary["host"]}'] + tls_strat.split()
+        has_profile = True
+
+    if extra_enabled:
+        if has_profile:
+            args.append("--new")
+        extra_strat = extra["strategy_v2"] or tls_strat
+        args += [f'--filter-tcp={",".join(extra["ports"])}', f"--ipset={extra_file}"] + extra_strat.split()
+        has_profile = True
+
+    if cf_enabled:
+        if has_profile:
+            args.append("--new")
+        args += [f'--filter-tcp={",".join(cf["ports"])}', f"--ipset={cf_ranges}"] + cf["strategy_v2"].split()
+
+    return args
+
+
+def build_engine_args(engine: str, idx: int, cfg: dict) -> list[str]:
+    if engine == "winws2":
+        st = cfg["strategies_v2"][idx % len(cfg["strategies_v2"])]
+        return build_winws2_args(st, cfg)
+    st = cfg["strategies"][idx % len(cfg["strategies"])]
+    return build_winws_args(st, cfg)
+
+
 def build_byedpi_args(cfg: dict) -> list[str]:
     bd = cfg["byedpi"]
     return [cfg["paths"]["ciadpi_exe"], "-i", bd["listen_host"], "-p", str(bd["listen_port"])] + bd["args"]
 
 
-def start_winws(strategy: str, cfg: dict):
-    args = build_winws_args(strategy, cfg)
-    winws_dir = os.path.dirname(args[0])
+def start_engine(engine: str, idx: int, cfg: dict):
+    args = build_engine_args(engine, idx, cfg)
+    work_dir = os.path.dirname(args[0])
     creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     err_path = stderr_log_path(cfg)
     if err_path != os.devnull:
@@ -302,195 +488,236 @@ def start_winws(strategy: str, cfg: dict):
     try:
         proc = subprocess.Popen(
             args,
-            cwd=winws_dir,
+            cwd=work_dir,
             stdout=subprocess.DEVNULL,
             stderr=err_fh,
             creationflags=creation_flags,
         )
+    except OSError as exc:
+        log(cfg["paths"]["log_file"], f"ERROR: failed to launch {engine} ({type(exc).__name__}: {exc})")
+        return None, args
     finally:
         try:
             err_fh.close()
         except Exception:
             pass
-    log(cfg["paths"]["log_file"], f'winws started (pid={proc.pid}): {" ".join(args[1:])}')
-    return proc
+    log(cfg["paths"]["log_file"], f'{engine} started (pid={proc.pid}, strategy#{idx}): {" ".join(args[1:])}')
+    return proc, args
 
 
 def start_ciadpi(cfg: dict):
     if not cfg["byedpi"]["enabled"]:
         return None
     ciadpi_exe = cfg["paths"]["ciadpi_exe"]
-    if not os.path.exists(ciadpi_exe):
-        log(cfg["paths"]["log_file"], f"WARN: ciadpi not found at {ciadpi_exe}, skipping L7 backup engine")
+    if not _is_readable_file(ciadpi_exe):
+        log(cfg["paths"]["log_file"], f"WARN: ciadpi not found or unreadable at {ciadpi_exe}, skipping L7 backup engine")
         return None
     args = build_byedpi_args(cfg)
     creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    proc = subprocess.Popen(
-        args,
-        cwd=os.path.dirname(ciadpi_exe),
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        creationflags=creation_flags,
-    )
-    log(cfg["paths"]["log_file"], f'ciadpi L7 started (pid={proc.pid}): {" ".join(args[1:])}')
-    return proc
+    try:
+        proc = subprocess.Popen(
+            args,
+            cwd=os.path.dirname(ciadpi_exe),
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=creation_flags,
+        )
+        log(cfg["paths"]["log_file"], f'ciadpi L7 started (pid={proc.pid}): {" ".join(args[1:])}')
+        return proc
+    except OSError as exc:
+        log(cfg["paths"]["log_file"], f"WARN: failed to launch ciadpi ({type(exc).__name__}: {exc}), continuing with primary engine")
+        return None
 
 
 def run_loop(config_path: str):
     idx = 0
     tls_fails = 0
     secondary_rounds = 0
+    rotations = 0
     cfg = load_config(config_path)
     log_file = cfg["paths"]["log_file"]
 
     if not cfg["primary_target"]["host"]:
         raise RuntimeError("primary_target.host is empty; please configure config/watchdog.json")
-    if not os.path.exists(cfg["paths"]["winws_exe"]):
-        raise FileNotFoundError(f'winws.exe not found at {cfg["paths"]["winws_exe"]}')
+
+    engine = resolve_engine(cfg)
+    bin_path = cfg["paths"]["winws2_exe"] if engine == "winws2" else cfg["paths"]["winws_exe"]
+    if not os.path.exists(bin_path):
+        raise FileNotFoundError(f"{engine} binary not found at {bin_path}")
 
     log(
         log_file,
-        f'Watchdog v3 started | primary={cfg["primary_target"]["name"]} '
+        f'Watchdog v4 started | engine={engine} primary={cfg["primary_target"]["name"]} '
         f'secondary_enabled={cfg["secondary_target"]["enabled"]} cf_enabled={cfg["cloudflare"]["enabled"]}',
     )
-    stop_proc("winws.exe")
+    stop_all_engines()
     stop_proc("ciadpi.exe")
     time.sleep(0.5)
 
     byedpi_proc = start_ciadpi(cfg)
     active_byedpi_args = build_byedpi_args(cfg) if byedpi_proc is not None else None
-    active_winws_args = build_winws_args(cfg["strategies"][idx], cfg)
-    winws_proc = start_winws(cfg["strategies"][idx], cfg)
-    time.sleep(2)
+    engine_proc, active_engine_args = start_engine(engine, idx, cfg)
+    time.sleep(2.5)
+
+    if (
+        engine == "winws2"
+        and (engine_proc is None or engine_proc.poll() is not None)
+        and cfg["winws2_fallback"]
+        and os.path.exists(cfg["paths"]["winws_exe"])
+    ):
+        rc = None if engine_proc is None else engine_proc.returncode
+        err_txt = read_stderr_tail(cfg, limit=200)
+        log(log_file, f"WARN: winws2 failed to stay up (rc={rc} err={err_txt!r}), falling back to winws")
+        engine = "winws"
+        engine_proc, active_engine_args = start_engine(engine, idx, cfg)
+        time.sleep(2.0)
 
     try:
         while True:
             try:
-                cfg = load_config(config_path)
-            except Exception as exc:
-                log(log_file, f"WARN: failed to reload config, keeping previous: {exc}")
+                try:
+                    cfg = load_config(config_path)
+                except Exception as exc:
+                    log(log_file, f"WARN: failed to reload config, keeping previous: {exc}")
 
-            log_file = cfg["paths"]["log_file"]
-            strategies = cfg["strategies"]
-            idx = idx % len(strategies)
-            timing = cfg["timing"]
+                log_file = cfg["paths"]["log_file"]
+                strat_count = len(cfg["strategies_v2"] if engine == "winws2" else cfg["strategies"])
+                idx = idx % strat_count
+                timing = cfg["timing"]
 
-            desired_byedpi_args = build_byedpi_args(cfg) if cfg["byedpi"]["enabled"] else None
-            if desired_byedpi_args != active_byedpi_args:
-                if byedpi_proc is not None or active_byedpi_args is not None:
-                    stop_proc("ciadpi.exe")
-                if desired_byedpi_args is not None:
+                desired_byedpi_args = build_byedpi_args(cfg) if cfg["byedpi"]["enabled"] else None
+                if desired_byedpi_args != active_byedpi_args:
+                    if byedpi_proc is not None or active_byedpi_args is not None:
+                        stop_proc("ciadpi.exe")
+                    if desired_byedpi_args is not None:
+                        byedpi_proc = start_ciadpi(cfg)
+                        active_byedpi_args = desired_byedpi_args if byedpi_proc is not None else None
+                        log(log_file, "config changed, reloaded ciadpi")
+                    else:
+                        byedpi_proc = None
+                        active_byedpi_args = None
+                        log(log_file, "config changed, reloaded ciadpi (disabled)")
+                    time.sleep(1)
+                elif cfg["byedpi"]["enabled"] and (byedpi_proc is None or byedpi_proc.poll() is not None):
+                    if byedpi_proc is not None:
+                        log(log_file, f"WARN: ciadpi exited (rc={byedpi_proc.returncode}), restarting...")
                     byedpi_proc = start_ciadpi(cfg)
-                    active_byedpi_args = desired_byedpi_args if byedpi_proc is not None else None
-                    log(log_file, "config changed, reloaded ciadpi")
-                else:
-                    byedpi_proc = None
-                    active_byedpi_args = None
-                    log(log_file, "config changed, reloaded ciadpi (disabled)")
-                time.sleep(1)
-            elif cfg["byedpi"]["enabled"] and (byedpi_proc is None or byedpi_proc.poll() is not None):
-                if byedpi_proc is not None:
-                    log(log_file, f"WARN: ciadpi exited (rc={byedpi_proc.returncode}), restarting...")
-                byedpi_proc = start_ciadpi(cfg)
-                active_byedpi_args = build_byedpi_args(cfg) if byedpi_proc is not None else None
-                time.sleep(1)
+                    active_byedpi_args = build_byedpi_args(cfg) if byedpi_proc is not None else None
+                    time.sleep(1)
 
-            desired_winws_args = build_winws_args(strategies[idx], cfg)
-            if desired_winws_args != active_winws_args:
-                stop_proc("winws.exe")
-                winws_proc = start_winws(strategies[idx], cfg)
-                active_winws_args = desired_winws_args
-                log(log_file, f"config changed, reloaded winws (strategy#{idx})")
-                time.sleep(2)
-            elif winws_proc is None or winws_proc.poll() is not None:
-                rc = None if winws_proc is None else winws_proc.returncode
-                err_txt = read_stderr_tail(cfg, limit=200)
-                log(log_file, f"WARN: winws exited (rc={rc} err={err_txt!r}), restarting strategy#{idx}...")
-                winws_proc = start_winws(strategies[idx], cfg)
-                active_winws_args = desired_winws_args
-                time.sleep(2)
-
-            p = cfg["primary_target"]
-            p_state, p_detail = probe_target(
-                p["host"], p["port"], p["sni"], expected_fp=p["expected_cert_sha256"], log_file=log_file
-            )
-            if p_state == "OK":
-                if cfg["byedpi"]["enabled"]:
-                    _, bd_detail = probe_byedpi(cfg)
-                    p_summary = f'{p["name"]}=OK({bd_detail})'
-                else:
-                    p_summary = f'{p["name"]}=OK'
-            elif p_state == "SYN_TIMEOUT":
-                p_summary = f'{p["name"]}=SYN_TIMEOUT(cooldown, rotation frozen)'
-            else:
-                p_summary = f'{p["name"]}=TLS_FAIL({p_detail})'
-
-            states = [p_state]
-            parts = [p_summary]
-
-            sec = cfg["secondary_target"]
-            if sec["enabled"] and sec["host"]:
-                s_state, s_detail = probe_target(
-                    sec["host"], sec["port"], sec["sni"], expected_fp=sec["expected_cert_sha256"], log_file=log_file
-                )
-                states.append(s_state)
-                if s_state == "SYN_TIMEOUT":
-                    parts.append(f'{sec["name"]}=SYN_TIMEOUT(cooldown)')
-                else:
-                    parts.append(f'{sec["name"]}={s_state}({s_detail})')
-
-            any_ok = any(st == "OK" for st in states)
-            all_syn_timeout = all(st == "SYN_TIMEOUT" for st in states)
-            any_tls_fail = any(st == "TLS_FAIL" for st in states)
-
-            sleep_sec = timing["check_every_sec"]
-
-            if all_syn_timeout:
-                tls_fails = 0
-                sleep_sec = timing["cooldown_check_every_sec"]
-                if idx != 0:
-                    log(log_file, f'strategy#{idx} {" | ".join(parts)} -> all targets in SYN cooldown, reverting to #0')
-                    stop_proc("winws.exe")
-                    idx = 0
-                    secondary_rounds = 0
-                    active_winws_args = build_winws_args(strategies[idx], cfg)
-                    winws_proc = start_winws(strategies[idx], cfg)
+                desired_engine_args = build_engine_args(engine, idx, cfg)
+                if desired_engine_args != active_engine_args:
+                    stop_all_engines()
+                    engine_proc, active_engine_args = start_engine(engine, idx, cfg)
+                    log(log_file, f"config changed, reloaded {engine} (strategy#{idx})")
                     time.sleep(2)
+                elif engine_proc is None or engine_proc.poll() is not None:
+                    rc = None if engine_proc is None else engine_proc.returncode
+                    err_txt = read_stderr_tail(cfg, limit=200)
+                    log(log_file, f"WARN: {engine} exited (rc={rc} err={err_txt!r}), restarting strategy#{idx}...")
+                    if engine == "winws2" and cfg["winws2_fallback"] and _is_readable_file(cfg["paths"]["winws_exe"]):
+                        log(log_file, "WARN: falling back from winws2 to winws for stability")
+                        engine = "winws"
+                    engine_proc, active_engine_args = start_engine(engine, idx, cfg)
+                    time.sleep(2)
+
+                p = cfg["primary_target"]
+                src_ip = detect_physical_source_ip(p["host"])
+                p_state, p_detail = probe_target(
+                    p["host"], p["port"], p["sni"], expected_fp=p["expected_cert_sha256"], log_file=log_file, src_ip=src_ip
+                )
+                if p_state == "OK":
+                    if cfg["byedpi"]["enabled"]:
+                        _, bd_detail = probe_byedpi(cfg)
+                        p_summary = f'{p["name"]}=OK({bd_detail})'
+                    else:
+                        p_summary = f'{p["name"]}=OK'
+                elif p_state == "SYN_TIMEOUT":
+                    p_summary = f'{p["name"]}=SYN_TIMEOUT(cooldown, rotation frozen)'
                 else:
-                    log(log_file, f'strategy#{idx} {" | ".join(parts)} -> holding #0 for {sleep_sec}s')
-            elif any_ok:
-                tls_fails = 0
-                log(log_file, f'strategy#{idx} {" | ".join(parts)} tls_fails=0')
-                if idx != 0:
-                    secondary_rounds += 1
-                    if secondary_rounds >= timing["primary_retry_rounds"]:
-                        log(log_file, f'secondary#{idx} stable for {timing["primary_retry_rounds"]} rounds, reverting to #0...')
-                        stop_proc("winws.exe")
+                    p_summary = f'{p["name"]}=TLS_FAIL({p_detail})'
+
+                states = [p_state]
+                parts = [p_summary]
+
+                sec = cfg["secondary_target"]
+                if sec["enabled"] and sec["host"]:
+                    s_state, s_detail = probe_target(
+                        sec["host"], sec["port"], sec["sni"], expected_fp=sec["expected_cert_sha256"], log_file=log_file, src_ip=src_ip
+                    )
+                    states.append(s_state)
+                    if s_state == "SYN_TIMEOUT":
+                        parts.append(f'{sec["name"]}=SYN_TIMEOUT(cooldown)')
+                    else:
+                        parts.append(f'{sec["name"]}={s_state}({s_detail})')
+
+                any_ok = any(st == "OK" for st in states)
+                all_syn_timeout = all(st == "SYN_TIMEOUT" for st in states)
+                any_tls_fail = any(st == "TLS_FAIL" for st in states)
+                sleep_sec = timing["check_every_sec"]
+
+                if all_syn_timeout:
+                    tls_fails = 0
+                    sleep_sec = timing["cooldown_check_every_sec"]
+                    if idx != 0:
+                        log(log_file, f'[{engine}] strategy#{idx} {" | ".join(parts)} -> SYN cooldown, reverting to #0')
+                        stop_all_engines()
                         idx = 0
                         secondary_rounds = 0
-                        active_winws_args = build_winws_args(strategies[idx], cfg)
-                        winws_proc = start_winws(strategies[idx], cfg)
+                        engine_proc, active_engine_args = start_engine(engine, idx, cfg)
+                        time.sleep(2)
+                    else:
+                        log(log_file, f'[{engine}] strategy#{idx} {" | ".join(parts)} -> holding #0 for {sleep_sec}s')
+                elif any_ok:
+                    tls_fails = 0
+                    log(log_file, f'[{engine}] strategy#{idx} {" | ".join(parts)} tls_fails=0')
+                    if idx != 0:
+                        secondary_rounds += 1
+                        if secondary_rounds >= timing["primary_retry_rounds"]:
+                            log(log_file, f'[{engine}] secondary#{idx} stable for {timing["primary_retry_rounds"]} rounds, reverting to #0...')
+                            stop_all_engines()
+                            idx = 0
+                            secondary_rounds = 0
+                            engine_proc, active_engine_args = start_engine(engine, idx, cfg)
+                            time.sleep(2)
+                    else:
+                        secondary_rounds = 0
+                elif any_tls_fail:
+                    tls_fails += 1
+                    log(log_file, f'[{engine}] strategy#{idx} {" | ".join(parts)} tls_fails={tls_fails}/{timing["tls_fails_needed"]}')
+                    if tls_fails >= timing["tls_fails_needed"]:
+                        stop_all_engines()
+                        idx = (idx + 1) % strat_count
+                        secondary_rounds = 0
+                        tls_fails = 0
+                        rotations += 1
+                        if idx == 0 and engine == "winws2" and cfg["winws2_fallback"] and _is_readable_file(cfg["paths"]["winws_exe"]):
+                            log(log_file, "winws2 exhausted strategy pool, falling back to winws")
+                            engine = "winws"
+                        log(log_file, f"[{engine}] consecutive TLS failures, rotating to strategy#{idx}")
+                        engine_proc, active_engine_args = start_engine(engine, idx, cfg)
                         time.sleep(2)
                 else:
-                    secondary_rounds = 0
-            elif any_tls_fail:
-                tls_fails += 1
-                log(log_file, f'strategy#{idx} {" | ".join(parts)} tls_fails={tls_fails}/{timing["tls_fails_needed"]}')
-                if tls_fails >= timing["tls_fails_needed"]:
-                    stop_proc("winws.exe")
-                    idx = (idx + 1) % len(strategies)
-                    secondary_rounds = 0
-                    tls_fails = 0
-                    log(log_file, f"consecutive TLS failures, rotating to strategy#{idx}: {strategies[idx]}")
-                    active_winws_args = build_winws_args(strategies[idx], cfg)
-                    winws_proc = start_winws(strategies[idx], cfg)
-                    time.sleep(2)
-            else:
-                log(log_file, f'strategy#{idx} {" | ".join(parts)}')
+                    log(log_file, f'[{engine}] strategy#{idx} {" | ".join(parts)}')
 
-            time.sleep(sleep_sec)
+                write_status_snapshot(
+                    cfg,
+                    {
+                        "updated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                        "engine": engine,
+                        "strategy_idx": idx,
+                        "rotations": rotations,
+                        "tls_fails": tls_fails,
+                        "direct_src_ip": src_ip,
+                        "summary": " | ".join(parts),
+                    },
+                )
+                time.sleep(sleep_sec)
+            except Exception as loop_exc:
+                log(log_file, f"WARN: watchdog loop caught {type(loop_exc).__name__}: {loop_exc}; retrying in 10s")
+                time.sleep(10)
     finally:
-        for proc in (winws_proc, byedpi_proc):
+        for proc in (engine_proc, byedpi_proc):
             if proc is not None and proc.poll() is None:
                 try:
                     proc.terminate()
@@ -504,11 +731,12 @@ def probe_once(cfg: dict) -> int:
     if not p["host"]:
         print("PRIMARY: ERROR (primary_target.host is empty)")
         return 1
+    src_ip = detect_physical_source_ip(p["host"])
     p_state, p_detail = probe_target(
-        p["host"], p["port"], p["sni"], expected_fp=p["expected_cert_sha256"], log_file=""
+        p["host"], p["port"], p["sni"], expected_fp=p["expected_cert_sha256"], log_file="", src_ip=src_ip
     )
     states.append(p_state)
-    print(f'{p["name"]} ({p["host"]}:{p["port"]}): {p_state} ({p_detail})')
+    print(f'{p["name"]} ({p["host"]}:{p["port"]} via {src_ip or "default"}): {p_state} ({p_detail})')
 
     if cfg["byedpi"]["enabled"]:
         bd_ok, bd_detail = probe_byedpi(cfg)
@@ -517,7 +745,7 @@ def probe_once(cfg: dict) -> int:
     sec = cfg["secondary_target"]
     if sec["enabled"] and sec["host"]:
         s_state, s_detail = probe_target(
-            sec["host"], sec["port"], sec["sni"], expected_fp=sec["expected_cert_sha256"], log_file=""
+            sec["host"], sec["port"], sec["sni"], expected_fp=sec["expected_cert_sha256"], log_file="", src_ip=src_ip
         )
         states.append(s_state)
         print(f'{sec["name"]} ({sec["host"]}:{sec["port"]}): {s_state} ({s_detail})')
@@ -527,7 +755,7 @@ def probe_once(cfg: dict) -> int:
 
 def main():
     default_cfg = DEFAULT_CONFIG_PATH if os.path.exists(DEFAULT_CONFIG_PATH) else FALLBACK_CONFIG_PATH
-    parser = argparse.ArgumentParser(description="Anti-poisoning multi-target DPI desync watchdog (v3)")
+    parser = argparse.ArgumentParser(description="Dual-engine anti-poisoning DPI desync watchdog (v4)")
     parser.add_argument("--config", default=default_cfg, help="Path to watchdog JSON config")
     parser.add_argument("--dry-run", action="store_true", help="Validate config and print resolved command lines")
     parser.add_argument("--probe-once", action="store_true", help="Probe configured targets once and exit")
@@ -535,10 +763,13 @@ def main():
 
     cfg = load_config(args.config)
     if args.dry_run:
-        print("Config loaded:", cfg["config_path"])
-        print("winws cmd   :", " ".join(build_winws_args(cfg["strategies"][0], cfg)))
+        eng = resolve_engine(cfg)
+        print("Config loaded   :", cfg["config_path"])
+        print(f"Resolved engine : {eng} (pref={cfg['engine']}, winws2_avail={winws2_available(cfg)})")
+        print("winws2 cmd      :", " ".join(build_engine_args("winws2", 0, cfg)))
+        print("winws  cmd      :", " ".join(build_engine_args("winws", 0, cfg)))
         if cfg["byedpi"]["enabled"]:
-            print("ciadpi cmd  :", " ".join(build_byedpi_args(cfg)))
+            print("ciadpi cmd      :", " ".join(build_byedpi_args(cfg)))
         sys.exit(0)
 
     if args.probe_once:
