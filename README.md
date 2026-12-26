@@ -16,6 +16,8 @@
 
 </div>
 
+> **新一代融合旗舰版已发布**：如果你希望体验 **Web 控制台 + SVG 三泳道报文可视化 + `zapret2` 内核级 `circular` 毫秒自愈 + 全协议非 TLS 穿透（SS/VMess/Mieru）+ 6 维网络边界与跳数测绘 + 隔离式智能寻优**，欢迎直接使用全新下一代项目 **[zapret-forge](https://github.com/bianhongjun38/zapret-forge)**（支持通过 `python forge.py integrate` 一键无缝迁移本项目的配置与二进制）。
+
 ---
 
 ## 一、使用前先看懂（1 分钟准备清单）
