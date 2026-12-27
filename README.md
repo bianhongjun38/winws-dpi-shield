@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/Engine-winws2%20%2B%20winws%20%2B%20ByeDPI-6366f1.svg?style=flat-square" alt="Dual Engine" />
   <img src="https://img.shields.io/badge/Clash%20%2F%20mihomo-Ready-10b981.svg?style=flat-square" alt="Clash mihomo Ready" />
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Release-v1.4.0-a78bfa.svg?style=flat-square" alt="Release v1.4.0" /></a>
-  <a href="https://github.com/bianhongjun38/zapret-forge"><img src="https://img.shields.io/badge/Companion-zapret--forge%20v2.0.0-f97316.svg?style=flat-square" alt="zapret-forge Companion" /></a>
+  <a href="https://github.com/bianhongjun38/zapret-forge"><img src="https://img.shields.io/badge/Companion-zapret--forge%20v3.0.0-0088ff.svg?style=flat-square" alt="zapret-forge Companion" /></a>
 </p>
 
 **轻量、无界面、开机静默护航的 Windows 双引擎抗 DPI 看门狗 —— 让 Clash / mihomo 节点一键全绿、连续多日零掉线**
@@ -46,8 +46,8 @@
 
 | 维度 | `winws-dpi-shield`（本仓库 · 轻量稳连底座） | [`zapret-forge`](https://github.com/bianhongjun38/zapret-forge)（新一代融合旗舰） |
 | :--- | :--- | :--- |
-| **适合谁** | 追求**极简无界面、装完即忘**的纯后台 SYSTEM 服务用户 | 想要 **3.68 MB 纯 Rust 静音系统托盘 + 可视化 Web 控制台 + 全协议穿透** 的用户 |
-| **特色能力** | 5 步快速安装、`shield.ps1` 一键管到底、成熟稳定的 SYSTEM 看门狗 | **免 Python 零黑框托盘 `.exe`**、SVG 三泳道报文时序图、6 维网络边界测绘、隔离式 Smart Blockcheck、`:payload=all` 非 TLS 穿透、`winws2` 内核 `circular` 毫秒自愈、默认隐私打码 |
+| **适合谁** | 追求**极简无界面、装完即忘**的纯后台 SYSTEM 服务用户 | 想要 **3.99 MB 原生 Win11 独立桌面客户端（无边框窗口 + 系统托盘，不弹浏览器）+ 全协议穿透** 的用户 |
+| **特色能力** | 5 步快速安装、`shield.ps1` 一键管到底、成熟稳定的 SYSTEM 看门狗 | **免 Python 原生桌面窗口（`tao + wry` WebView2）**、实时延迟波形与多引擎状态看板、策略动态演示、网络边界雷达、`Ctrl+K` 快捷指令面板、默认隐私打码 |
 | **配合关系** | 可作为底层稳连服务持续护航，同时让 `zapret-forge` 接入读取其状态快照做可视化体检与压测（详见[第三节](#-三与-zapret-forge-配合使用教程)） | 支持 `forge.py integrate` 一条命令自动同步本项目的二进制、节点配置与 CF 优选池，零断网平滑升级 |
 
 ---
@@ -126,23 +126,48 @@ powershell -ExecutionPolicy Bypass -File .\scripts\shield.ps1 status
 
 ## 三、与 `zapret-forge` 配合使用教程
 
-[`zapret-forge`](https://github.com/bianhongjun38/zapret-forge)（现已推出 **3.68 MB 纯 Rust 静音系统托盘版 `v2.0.0`**）与本项目原生互通。你可以按需采用以下 **3 种黄金配合模式**：
+[`zapret-forge`](https://github.com/bianhongjun38/zapret-forge)（现已推出 **3.99 MB 原生 Windows 11 独立桌面客户端 `v3.0.0`**，`zapret-forge-windows-x86_64.exe`）与本项目原生互通。双击直接弹出清爽的桌面管理窗口（不再打开浏览器），关闭窗口自动缩入系统托盘保持后台运行。
+
+### 实机界面预览（`zapret-forge v3.0` 原生桌面端 × 联动共存实拍）
+
+> 以下均为开启「隐私打码」后的真实运行截图（本机 IP 自动脱敏为 `172.22.*.*`，不含任何真实节点地址或本地路径）。
+
+<div align="center">
+  <img src="docs/assets/forge-dashboard-light.png" alt="zapret-forge v3.0 浅色瓷白主界面与实时联动状态" width="96%" />
+  <br />
+  <sub><b>总览监控（浅色瓷白）</b>：实时识别并零冲突联动后台 <code>winws-dpi-shield</code>，状态、探针延迟波形、引擎进程与自检结果一眼看清。</sub>
+  <br /><br />
+  <img src="docs/assets/forge-dashboard-dark.png" alt="zapret-forge v3.0 炭黑深色模式主界面" width="96%" />
+  <br />
+  <sub><b>深色护眼模式</b>：点击右上角太阳/月亮按钮即可圆形扩散切换明暗主题，并同步适配 Windows 11 窗口边框。</sub>
+  <br /><br />
+  <img src="docs/assets/forge-strategy-lab.png" alt="zapret-forge v3.0 策略实验室动态报文演示" width="96%" />
+  <br />
+  <sub><b>策略实验室</b>：把抽象的网络策略变成直白易懂的三泳道动态演示，点击任意策略即可看懂它是如何绕过拦截的。</sub>
+  <br /><br />
+  <img src="docs/assets/forge-boundary-radar.png" alt="zapret-forge v3.0 网络边界雷达" width="48%" />
+  <img src="docs/assets/forge-command-palette.png" alt="zapret-forge v3.0 Ctrl+K 快捷指令面板" width="48%" />
+  <br />
+  <sub>左：<b>网络边界雷达</b>（几秒判断当前网络限制与安全跳数）　·　右：<b><code>Ctrl+K</code> 快捷指令面板</b>（输入关键字直达页面、策略或一键自检）</sub>
+</div>
+
+你可以按需采用以下 **3 种黄金配合模式**：
 
 ### 场景 1：零断网共存联动（`winws-dpi-shield` 护航 + `zapret-forge` 实时体检与隔离寻优）
 
-保留本项目的 SYSTEM 计划任务不动，同时使用 `zapret-forge` 的图形化能力为当前网络体检、压测和调优：
+保留本项目的 SYSTEM 计划任务不动，同时使用 `zapret-forge` 的桌面端为当前网络体检、压测和调优：
 
-1. 从 [`zapret-forge` Releases](https://github.com/bianhongjun38/zapret-forge/releases/tag/v2.0.0) 下载 3.68 MB 的 `zapret-forge-tray-windows-x86_64.exe`（或克隆其仓库），放到独立目录例如 `C:\tools\zapret-forge`。
+1. 从 [`zapret-forge` Releases](https://github.com/bianhongjun38/zapret-forge/releases/tag/v3.0.0) 下载 3.99 MB 的 `zapret-forge-windows-x86_64.exe`（或克隆其仓库），放到独立目录例如 `C:\tools\zapret-forge`。
 2. 在 `zapret-forge` 的 `config\forge.json` 中关联本项目的实时遥测快照：
    ```json
    "legacy_winws": {
      "status_file": "C:\\tools\\winws-dpi-shield\\logs\\watchdog-status.json"
    }
    ```
-3. 双击运行 `zapret-forge-tray-windows-x86_64.exe`（静默驻留托盘，右键打开 `http://127.0.0.1:17890`）：
-   - **总览页**实时同步显示 `winws-dpi-shield` 的运行引擎、节点健康率与轮换统计（默认开启 **隐私打码**，截屏不露 IP）；
-   - **6 维网络边界测绘** 5 秒精准判定当前网络属于 `L4_UDP_DROP` 还是 `L7_UDP_DPI`、ICMP 是否可用及最优 `ip_ttl`；
-   - **隔离式 Smart Blockcheck** 可在不打断当前上网的前提下对比测试 12 套策略（支持普通权限 ByeDPI 隔离压测与管理员权限 `winws2 --wf-raw-filter` 单目标隔离压测）。
+3. 双击运行 `zapret-forge-windows-x86_64.exe`（弹出独立桌面窗口，绝不抢占正在运行的 `winws2` / `ciadpi`）：
+   - **总览监控**自动进入 **`COEXIST` 共存监控模式**，实时同步显示 `winws-dpi-shield` 的运行状态、节点延迟波形与自检结果（默认开启 **隐私打码**，截屏不露 IP）；
+   - **网络边界雷达**几秒内帮你看清当前网络究竟允许哪些通道、建议设置多少安全跳数；
+   - **策略实验室 & 智能寻优**可在不打断当前上网的前提下对比测试多套策略，挑出最稳的一组。
 
 ### 场景 2：一键同步二进制与配置，平滑升级至 `zapret-forge` 托管
 
@@ -165,7 +190,7 @@ python forge.py selfcheck --save
 ```
 
 自检全绿后，两种无缝接管方式任选其一：
-- **切换为 Rust 托盘常驻管理**：在管理员 PowerShell 运行 `.\scripts\shield.ps1 uninstall` 停用旧任务，随后以管理员身份运行 `zapret-forge-tray-windows-x86_64.exe`（可开启「开机静默自启」）。
+- **切换为桌面客户端常驻管理**：在管理员 PowerShell 运行 `.\scripts\shield.ps1 uninstall` 停用旧任务，随后以管理员身份运行 `zapret-forge-windows-x86_64.exe`（可在托盘菜单开启「开机静默自启」）。
 - **切换为新一代 SYSTEM 计划任务**：在管理员 PowerShell 运行 `zapret-forge` 的安装脚本并指定 `-StopLegacyTask WinwsDpiShield-Watchdog`，自动完成停旧启新与安全 ACL 收口。
 
 ### 场景 3：Cloudflare 多子网优选池互通 + 三层正交抗断流
